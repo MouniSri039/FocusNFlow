@@ -1,3 +1,5 @@
+import '../profile/screens/profile_screen.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -90,6 +92,17 @@ class DashboardScreen extends StatelessWidget {
               leading: Icon(Icons.verified_user_outlined),
               title: Text('Account connected'),
               subtitle: Text('You are securely signed in.'),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.person_outline),
+              title: const Text('My profile'),
+              subtitle: const Text('Courses, availability and preferences'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
+              ),
             ),
           ),
           Card(
