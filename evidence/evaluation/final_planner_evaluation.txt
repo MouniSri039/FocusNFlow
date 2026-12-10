@@ -1,0 +1,45 @@
+00:00 +0: loading /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/shared_availability_test.dart
+00:00 +0: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/schedule_optimizer_test.dart: S1: feasible weekly schedule
+EVAL | S1 Feasible week | Personalized constraint-aware heuristic | feasible=true | unscheduled=0 | conflicts=0 | minutes=390 | imbalance=50 | deadline_risk=0 | runtime_us=3308
+EVAL | S1 Feasible week | Deadline-first baseline | feasible=true | unscheduled=0 | conflicts=0 | minutes=390 | imbalance=390 | deadline_risk=0 | runtime_us=161
+00:00 +1: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/shared_availability_test.dart: S4: group members have no shared availability
+00:00 +1: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/schedule_optimizer_test.dart: S2: insufficient time and competing deadlines
+EVAL | S2 Competing deadlines | Personalized constraint-aware heuristic | feasible=false | unscheduled=2 | conflicts=0 | minutes=0 | imbalance=0 | deadline_risk=2 | runtime_us=574
+EVAL | S2 Competing deadlines | Deadline-first baseline | feasible=false | unscheduled=2 | conflicts=0 | minutes=0 | imbalance=0 | deadline_risk=2 | runtime_us=60
+00:00 +2: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/shared_availability_test.dart: S4: group members have no shared availability
+00:00 +3: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/schedule_optimizer_test.dart: S3: prerequisite ordering
+EVAL | S3 Prerequisites | Personalized constraint-aware heuristic | feasible=true | unscheduled=0 | conflicts=0 | minutes=120 | imbalance=60 | deadline_risk=0 | runtime_us=224
+EVAL | S3 Prerequisites | Deadline-first baseline | feasible=true | unscheduled=0 | conflicts=0 | minutes=120 | imbalance=120 | deadline_risk=0 | runtime_us=57
+00:00 +4: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/shared_availability_test.dart: Shared availability across three members
+00:00 +5: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/schedule_optimizer_test.dart: S4: no available scheduling window
+EVAL | S4 No availability | Personalized constraint-aware heuristic | feasible=false | unscheduled=1 | conflicts=1 | minutes=0 | imbalance=0 | deadline_risk=1 | runtime_us=88
+EVAL | S4 No availability | Deadline-first baseline | feasible=false | unscheduled=1 | conflicts=1 | minutes=0 | imbalance=0 | deadline_risk=1 | runtime_us=12
+00:00 +6: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/shared_availability_test.dart: Missing member availability is never assumed
+00:00 +7: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/schedule_optimizer_test.dart: S5: missing duration estimate
+EVAL | S5 Missing duration | Personalized constraint-aware heuristic | feasible=false | unscheduled=1 | conflicts=0 | minutes=0 | imbalance=0 | deadline_risk=1 | runtime_us=68
+EVAL | S5 Missing duration | Deadline-first baseline | feasible=false | unscheduled=1 | conflicts=0 | minutes=0 | imbalance=0 | deadline_risk=1 | runtime_us=20
+00:00 +8: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/shared_availability_test.dart: Shared window must satisfy requested duration
+00:00 +9: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/schedule_optimizer_test.dart: S6: overlapping fixed commitments
+EVAL | S6 Overlapping commitments | Personalized constraint-aware heuristic | feasible=false | unscheduled=0 | conflicts=1 | minutes=60 | imbalance=50 | deadline_risk=0 | runtime_us=185
+EVAL | S6 Overlapping commitments | Deadline-first baseline | feasible=false | unscheduled=0 | conflicts=1 | minutes=60 | imbalance=60 | deadline_risk=0 | runtime_us=38
+00:00 +10: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/shared_availability_test.dart: Multiple valid alternatives are returned chronologically
+00:00 +11: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/schedule_optimizer_test.dart: S7: sudden availability reduction
+00:00 +12: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/schedule_optimizer_test.dart: S7: sudden availability reduction
+EVAL | S7 Reduced availability | Personalized constraint-aware heuristic | feasible=false | unscheduled=2 | conflicts=0 | minutes=0 | imbalance=0 | deadline_risk=2 | runtime_us=107
+EVAL | S7 Reduced availability | Deadline-first baseline | feasible=false | unscheduled=2 | conflicts=0 | minutes=0 | imbalance=0 | deadline_risk=2 | runtime_us=37
+00:00 +13: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/schedule_optimizer_test.dart: S7: sudden availability reduction
+00:00 +14: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/shared_availability_test.dart: Invalid meeting duration is rejected
+00:00 +15: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/shared_availability_test.dart: Invalid meeting duration is rejected
+00:00 +16: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/schedule_optimizer_test.dart: Cyclic dependencies are rejected
+00:00 +17: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/schedule_optimizer_test.dart: Recovery preference is respected
+00:00 +18: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/schedule_optimizer_test.dart: Expired deadline remains unchanged
+00:00 +19: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/schedule_optimizer_test.dart: Personalized workload balancing comparison
+EVAL | Workload comparison | Personalized constraint-aware heuristic | feasible=true | unscheduled=0 | conflicts=0 | minutes=540 | imbalance=70 | deadline_risk=0 | runtime_us=803
+EVAL | Workload comparison | Deadline-first baseline | feasible=true | unscheduled=0 | conflicts=0 | minutes=540 | imbalance=480 | deadline_risk=0 | runtime_us=198
+00:00 +20: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/recovery_engine_test.dart: Recovery preview identifies an improved schedule
+00:00 +21: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/recovery_engine_test.dart: Recovery preview never changes original preferences
+00:00 +22: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/recovery_engine_test.dart: Missing duration cannot be resolved by reducing breaks
+00:00 +23: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/recovery_engine_test.dart: Fixed commitments remain protected in recovery previews
+00:00 +24: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/recovery_engine_test.dart: Feasible schedules do not recommend reducing recovery
+00:00 +25: /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/recovery_engine_test.dart: Missing availability does not generate recovery previews
+00:00 +26: All tests passed!

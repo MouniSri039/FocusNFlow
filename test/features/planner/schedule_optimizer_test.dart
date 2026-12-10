@@ -1,3 +1,4 @@
+import 'package:focus_n_flow/features/planner/logic/deadline_risk.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:focus_n_flow/features/profile/models/student_profile.dart';
@@ -126,7 +127,7 @@ void main() {
     }
   }
 
-  void report(String name, ScheduleResult result) {
+  void report(String name, ScheduleResult result, List<StudyTask> tasks) {
     // ignore: avoid_print
     print(
       'EVAL | $name | ${result.algorithm} | '
@@ -135,6 +136,7 @@ void main() {
       'conflicts=${result.conflicts.length} | '
       'minutes=${result.totalMinutes} | '
       'imbalance=${result.workloadImbalance} | '
+      'deadline_risk=${DeadlineRisk.count(result, tasks, now)} | '
       'runtime_us=${result.runtimeMicroseconds}',
     );
   }
@@ -164,8 +166,8 @@ void main() {
 
     expect(personalized.feasible, expectedFeasible);
 
-    report(name, personalized);
-    report(name, baseline);
+    report(name, personalized, tasks);
+    report(name, baseline, tasks);
   }
 
   test('S1: feasible weekly schedule', () {
@@ -308,7 +310,7 @@ void main() {
       lessThanOrEqualTo(baseline.workloadImbalance),
     );
 
-    report('Workload comparison', personalized);
-    report('Workload comparison', baseline);
+    report('Workload comparison', personalized, tasks);
+    report('Workload comparison', baseline, tasks);
   });
 }
