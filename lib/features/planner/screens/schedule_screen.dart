@@ -1,3 +1,5 @@
+import '../logic/deadline_risk.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../profile/services/profile_service.dart';
@@ -15,6 +17,9 @@ class ScheduleScreen extends StatefulWidget {
 }
 
 class _ScheduleScreenState extends State<ScheduleScreen> {
+  int _personalizedRisk = 0;
+  int _baselineRisk = 0;
+
   ScheduleResult? _personalized;
   ScheduleResult? _baseline;
   DateTime? _generatedAt;
@@ -61,6 +66,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
       setState(() {
         _personalized = personalized;
+        _personalizedRisk = DeadlineRisk.count(personalized, tasks, now);
+        _baselineRisk = DeadlineRisk.count(baseline, tasks, now);
+
         _baseline = baseline;
         _generatedAt = now;
         _titles = {for (final task in tasks) task.id: task.title};
@@ -185,6 +193,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           },
           children: [
             _tableRow('Metric', 'Personalized', 'Baseline', bold: true),
+            _tableRow('Deadline risk', '$_personalizedRisk', '$_baselineRisk'),
+
             _tableRow(
               'Unscheduled',
               '${personalized.unscheduled.length}',
@@ -339,7 +349,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               ),
             ],
             if (result.alternatives.isNotEmpty) ...[
-              _heading('Recovery suggestions'),
+              _heading('Conflict-aware recovery alternatives'),
               ...result.alternatives.map(
                 (alternative) => ListTile(
                   leading: const Icon(Icons.lightbulb_outline),
@@ -353,6 +363,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             ],
             _heading('Algorithm comparison'),
             _comparison(result, baseline),
+            const Text(
+              'Deadline risk counts unscheduled tasks due within the planning '
+              'horizon and scheduled tasks with less than 60 minutes of '
+              'deadline slack. This is a heuristic indicator, not a prediction.',
+            ),
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Text(
