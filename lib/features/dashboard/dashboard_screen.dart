@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/services/auth_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../campus_rooms/screens/campus_room_discovery_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   final User user;
@@ -87,6 +88,19 @@ class DashboardScreen extends StatelessWidget {
               leading: Icon(Icons.verified_user_outlined),
               title: Text('Account connected'),
               subtitle: Text('You are securely signed in.'),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.meeting_room_outlined),
+              title: const Text('Campus room discovery'),
+              subtitle: const Text('Browse sample campus study spaces.'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const CampusRoomDiscoveryScreen(),
+                ),
+              ),
             ),
           ),
           Card(
