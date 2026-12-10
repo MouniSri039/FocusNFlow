@@ -4,6 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../logic/study_group_filter.dart';
 import '../models/study_group.dart';
 import '../providers/study_group_provider.dart';
+import 'study_group_details_screen.dart';
 import '../widgets/study_group_card.dart';
 
 class StudyGroupDiscoveryScreen extends StatefulWidget {
@@ -289,7 +290,17 @@ class _StudyGroupDiscoveryScreenState extends State<StudyGroupDiscoveryScreen> {
               ...filteredGroups.map(
                 (group) => Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: StudyGroupCard(group: group),
+                  child: StudyGroupCard(
+                    group: group,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => StudyGroupDetailsScreen(
+                          group: group,
+                          provider: widget.provider,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ),
           ],

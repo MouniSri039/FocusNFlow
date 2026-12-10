@@ -5,9 +5,10 @@ import '../models/study_group.dart';
 
 /// Reusable study group summary used in discovery results.
 class StudyGroupCard extends StatelessWidget {
-  const StudyGroupCard({super.key, required this.group});
+  const StudyGroupCard({super.key, required this.group, this.onTap});
 
   final StudyGroup group;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -22,62 +23,69 @@ class StudyGroupCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         side: const BorderSide(color: Color(0xFFEAEAF2)),
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              group.name,
-              style: const TextStyle(
-                color: AppTheme.ink,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF2F1FF),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                group.subject,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                group.name,
                 style: const TextStyle(
-                  color: AppTheme.primary,
-                  fontSize: 12,
+                  color: AppTheme.ink,
+                  fontSize: 18,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              group.description,
-              style: const TextStyle(color: Color(0xFF626274), height: 1.45),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 18,
-              runSpacing: 8,
-              children: [
-                _GroupFact(
-                  icon: Icons.groups_outlined,
-                  text: '${group.memberCount}/${group.maxMembers} members',
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
                 ),
-                _GroupFact(
-                  icon: Icons.event_seat_outlined,
-                  text:
-                      '$availableSeats ${availableSeats == 1 ? 'seat' : 'seats'} available',
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF2F1FF),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                if (group.meetingLocation != null)
-                  _GroupFact(
-                    icon: Icons.location_on_outlined,
-                    text: group.meetingLocation!.label,
+                child: Text(
+                  group.subject,
+                  style: const TextStyle(
+                    color: AppTheme.primary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                   ),
-              ],
-            ),
-          ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                group.description,
+                style: const TextStyle(color: Color(0xFF626274), height: 1.45),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 18,
+                runSpacing: 8,
+                children: [
+                  _GroupFact(
+                    icon: Icons.groups_outlined,
+                    text: '${group.memberCount}/${group.maxMembers} members',
+                  ),
+                  _GroupFact(
+                    icon: Icons.event_seat_outlined,
+                    text:
+                        '$availableSeats ${availableSeats == 1 ? 'seat' : 'seats'} available',
+                  ),
+                  if (group.meetingLocation != null)
+                    _GroupFact(
+                      icon: Icons.location_on_outlined,
+                      text: group.meetingLocation!.label,
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
