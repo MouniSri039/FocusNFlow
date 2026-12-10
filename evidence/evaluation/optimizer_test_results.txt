@@ -1,0 +1,30 @@
+00:00 +0: loading /Users/akshithasainath/Downloads/FocusNFlow/test/features/planner/schedule_optimizer_test.dart
+00:00 +0: S1: feasible weekly schedule
+EVAL | S1 Feasible week | Personalized constraint-aware heuristic | feasible=true | unscheduled=0 | conflicts=0 | minutes=390 | imbalance=50 | runtime_us=2775
+EVAL | S1 Feasible week | Deadline-first baseline | feasible=true | unscheduled=0 | conflicts=0 | minutes=390 | imbalance=390 | runtime_us=142
+00:00 +1: S2: insufficient time and competing deadlines
+EVAL | S2 Competing deadlines | Personalized constraint-aware heuristic | feasible=false | unscheduled=2 | conflicts=0 | minutes=0 | imbalance=0 | runtime_us=107
+EVAL | S2 Competing deadlines | Deadline-first baseline | feasible=false | unscheduled=2 | conflicts=0 | minutes=0 | imbalance=0 | runtime_us=38
+00:00 +2: S3: prerequisite ordering
+EVAL | S3 Prerequisites | Personalized constraint-aware heuristic | feasible=true | unscheduled=0 | conflicts=0 | minutes=120 | imbalance=60 | runtime_us=212
+EVAL | S3 Prerequisites | Deadline-first baseline | feasible=true | unscheduled=0 | conflicts=0 | minutes=120 | imbalance=120 | runtime_us=47
+00:00 +3: S4: no available scheduling window
+EVAL | S4 No availability | Personalized constraint-aware heuristic | feasible=false | unscheduled=1 | conflicts=1 | minutes=0 | imbalance=0 | runtime_us=128
+EVAL | S4 No availability | Deadline-first baseline | feasible=false | unscheduled=1 | conflicts=1 | minutes=0 | imbalance=0 | runtime_us=6
+00:00 +4: S5: missing duration estimate
+EVAL | S5 Missing duration | Personalized constraint-aware heuristic | feasible=false | unscheduled=1 | conflicts=0 | minutes=0 | imbalance=0 | runtime_us=54
+EVAL | S5 Missing duration | Deadline-first baseline | feasible=false | unscheduled=1 | conflicts=0 | minutes=0 | imbalance=0 | runtime_us=21
+00:00 +5: S6: overlapping fixed commitments
+EVAL | S6 Overlapping commitments | Personalized constraint-aware heuristic | feasible=false | unscheduled=0 | conflicts=1 | minutes=60 | imbalance=50 | runtime_us=154
+EVAL | S6 Overlapping commitments | Deadline-first baseline | feasible=false | unscheduled=0 | conflicts=1 | minutes=60 | imbalance=60 | runtime_us=35
+00:00 +6: S7: sudden availability reduction
+EVAL | S7 Reduced availability | Personalized constraint-aware heuristic | feasible=false | unscheduled=2 | conflicts=0 | minutes=0 | imbalance=0 | runtime_us=41
+EVAL | S7 Reduced availability | Deadline-first baseline | feasible=false | unscheduled=2 | conflicts=0 | minutes=0 | imbalance=0 | runtime_us=18
+00:00 +7: Missing prerequisite is not silently ignored
+00:00 +8: Cyclic dependencies are rejected
+00:00 +9: Recovery preference is respected
+00:00 +10: Expired deadline remains unchanged
+00:00 +11: Personalized workload balancing comparison
+EVAL | Workload comparison | Personalized constraint-aware heuristic | feasible=true | unscheduled=0 | conflicts=0 | minutes=540 | imbalance=70 | runtime_us=800
+EVAL | Workload comparison | Deadline-first baseline | feasible=true | unscheduled=0 | conflicts=0 | minutes=540 | imbalance=480 | runtime_us=373
+00:00 +12: All tests passed!
