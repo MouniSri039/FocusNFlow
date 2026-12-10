@@ -107,7 +107,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(useMaterial3: true),
-        home: StudyGroupDiscoveryScreen(provider: provider),
+        home: StudyGroupDiscoveryScreen(
+          provider: provider,
+          creatorId: 'student-1',
+        ),
       ),
     );
     await tester.pumpAndSettle();

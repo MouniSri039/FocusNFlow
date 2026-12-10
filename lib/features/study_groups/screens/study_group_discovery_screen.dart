@@ -4,6 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../logic/study_group_filter.dart';
 import '../models/study_group.dart';
 import '../providers/study_group_provider.dart';
+import 'create_study_group_screen.dart';
 import 'study_group_details_screen.dart';
 import '../widgets/study_group_card.dart';
 
@@ -11,10 +12,12 @@ class StudyGroupDiscoveryScreen extends StatefulWidget {
   const StudyGroupDiscoveryScreen({
     super.key,
     required this.provider,
+    required this.creatorId,
     this.isMockData = false,
   });
 
   final StudyGroupProvider provider;
+  final String creatorId;
   final bool isMockData;
 
   @override
@@ -59,10 +62,48 @@ class _StudyGroupDiscoveryScreenState extends State<StudyGroupDiscoveryScreen> {
   void _clearFilters() {
     _searchController.clear();
     setState(() {
-      _subject = null;
-      _minimumAvailableSeats = null;
-      _onlyWithAvailableCapacity = false;
+      _resetFilters();
     });
+  }
+
+  void _resetFilters() {
+    _subject = null;
+    _minimumAvailableSeats = null;
+    _onlyWithAvailableCapacity = false;
+  }
+
+  Future<void> _createGroup() async {
+    try {
+      final created = await Navigator.of(context).push<StudyGroup>(
+        MaterialPageRoute<StudyGroup>(
+          builder: (_) => CreateStudyGroupScreen(
+            provider: widget.provider,
+            creatorId: widget.creatorId,
+          ),
+        ),
+      );
+      if (!mounted || created == null) return;
+
+      _searchController.clear();
+      setState(() {
+        _resetFilters();
+        _groupsFuture = Future.sync(widget.provider.loadGroups);
+      });
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text('"${created.name}" was created.')),
+        );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Could not open the create group form.'),
+          ),
+        );
+    }
   }
 
   @override
@@ -73,6 +114,14 @@ class _StudyGroupDiscoveryScreenState extends State<StudyGroupDiscoveryScreen> {
           'Study groups',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const ValueKey('study-group-create-action'),
+        onPressed: _createGroup,
+        backgroundColor: const Color(0xFF1D4E78),
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.group_add_outlined),
+        label: const Text('Create Study Group'),
       ),
       body: FutureBuilder<List<StudyGroup>>(
         future: _groupsFuture,
@@ -112,7 +161,7 @@ class _StudyGroupDiscoveryScreenState extends State<StudyGroupDiscoveryScreen> {
             : constraints.maxWidth;
 
         return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 104),
           children: [
             if (widget.isMockData) ...[
               const _SampleDataNotice(),

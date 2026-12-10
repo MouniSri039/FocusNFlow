@@ -115,6 +115,7 @@ class DashboardScreen extends StatelessWidget {
                 MaterialPageRoute<void>(
                   builder: (_) => StudyGroupDiscoveryScreen(
                     provider: SampleStudyGroupProvider(),
+                    creatorId: user.uid,
                     isMockData: true,
                   ),
                 ),

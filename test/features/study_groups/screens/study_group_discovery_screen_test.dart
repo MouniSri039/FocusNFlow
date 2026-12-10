@@ -9,6 +9,7 @@ import 'package:focus_n_flow/features/study_groups/models/study_group_draft.dart
 import 'package:focus_n_flow/features/study_groups/models/study_group_location.dart';
 import 'package:focus_n_flow/features/study_groups/providers/sample_study_group_provider.dart';
 import 'package:focus_n_flow/features/study_groups/providers/study_group_provider.dart';
+import 'package:focus_n_flow/features/study_groups/screens/create_study_group_screen.dart';
 import 'package:focus_n_flow/features/study_groups/screens/study_group_discovery_screen.dart';
 
 void main() {
@@ -81,6 +82,7 @@ void main() {
         theme: ThemeData(useMaterial3: true),
         home: StudyGroupDiscoveryScreen(
           provider: SampleStudyGroupProvider(),
+          creatorId: 'test-user-uid',
           isMockData: true,
         ),
       ),
@@ -209,6 +211,145 @@ void main() {
     expect(find.text('Find your study group'), findsOneWidget);
   });
 
+  testWidgets(
+    'successful creation refreshes groups and resets active filters',
+    (tester) async {
+      final currentGroups = [...groups];
+      var loadCalls = 0;
+      final provider = _FakeProvider(
+        () async {
+          loadCalls++;
+          return List.of(currentGroups);
+        },
+        onCreate: (draft, creatorId) async {
+          final created = StudyGroup(
+            id: 'new-group',
+            name: draft.name,
+            subject: draft.subject,
+            description: draft.description,
+            creatorId: creatorId,
+            memberIds: [creatorId],
+            maxMembers: draft.maxMembers,
+            meetingLocation: draft.meetingLocation,
+            meetingSchedule: draft.meetingSchedule,
+            createdAt: DateTime.utc(2026, 1, 2),
+          );
+          currentGroups.add(created);
+          return created;
+        },
+      );
+      await _pumpScreen(tester, provider, creatorId: 'authenticated-student');
+
+      await _search(tester, 'Biology');
+      await _chooseDropdown(
+        tester,
+        const ValueKey('study-group-subject-filter'),
+        'BIO 110',
+      );
+      await _chooseDropdown(
+        tester,
+        const ValueKey('study-group-availability-filter'),
+        'Seats available',
+      );
+      await _chooseDropdown(
+        tester,
+        const ValueKey('study-group-minimum-seats-filter'),
+        'At least 2 seats',
+      );
+
+      await _openAndSubmitCreateForm(tester, 'Systems Lab', 'Cybersecurity');
+
+      expect(loadCalls, 2);
+      expect(provider.createCalls, 1);
+      expect(provider.lastCreatorId, 'authenticated-student');
+      expect(find.textContaining('was created.'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('study-group-search')))
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(
+        tester
+            .widget<DropdownButton<String>>(
+              find.byKey(const ValueKey('study-group-subject-filter')),
+            )
+            .value,
+        isEmpty,
+      );
+      expect(find.text('Any capacity'), findsOneWidget);
+      expect(find.text('Any number'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('study-group-card-new-group')),
+        260,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Systems Lab'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('study-group-card-new-group')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('cancelling creation preserves discovery filters', (
+    tester,
+  ) async {
+    await _pumpScreen(tester, _FakeProvider(() async => groups));
+    await _search(tester, 'CALC');
+    await _chooseDropdown(
+      tester,
+      const ValueKey('study-group-subject-filter'),
+      'MATH 201',
+    );
+    await _chooseDropdown(
+      tester,
+      const ValueKey('study-group-availability-filter'),
+      'Seats available',
+    );
+
+    await tester.tap(find.byKey(const ValueKey('study-group-create-action')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Back').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('study-group-search')))
+          .controller!
+          .text,
+      'CALC',
+    );
+    expect(
+      tester
+          .widget<DropdownButton<String>>(
+            find.byKey(const ValueKey('study-group-subject-filter')),
+          )
+          .value,
+      'MATH 201',
+    );
+    expect(find.text('Seats available'), findsOneWidget);
+    expect(find.byKey(const ValueKey('study-group-card-g1')), findsOneWidget);
+  });
+
+  testWidgets('provider creation errors keep the form open', (tester) async {
+    final provider = _FakeProvider(
+      () async => groups,
+      onCreate: (_, _) async => throw StateError('creation failed'),
+    );
+    await _pumpScreen(tester, provider, creatorId: 'test-user-uid');
+
+    await _openAndSubmitCreateForm(tester, 'Failure Case', 'Cybersecurity');
+
+    expect(provider.createCalls, 1);
+    expect(find.byType(CreateStudyGroupScreen), findsOneWidget);
+    expect(
+      find.text('Could not create the study group. Please try again.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('dashboard entry opens the discovery screen', (tester) async {
     _setTestViewport(tester);
     await tester.pumpWidget(
@@ -222,22 +363,57 @@ void main() {
     expect(find.text('Find your study group'), findsOneWidget);
     expect(find.text('Data Structures Study Circle'), findsOneWidget);
     expect(find.textContaining('SAMPLE DATA'), findsOneWidget);
+    final discovery = tester.widget<StudyGroupDiscoveryScreen>(
+      find.byType(StudyGroupDiscoveryScreen),
+    );
+    expect(discovery.creatorId, 'authenticated-test-uid');
+
+    await tester.tap(find.byKey(const ValueKey('study-group-create-action')));
+    await tester.pumpAndSettle();
+    final createScreen = tester.widget<CreateStudyGroupScreen>(
+      find.byType(CreateStudyGroupScreen),
+    );
+    expect(createScreen.creatorId, 'authenticated-test-uid');
+    expect(createScreen.provider, same(discovery.provider));
   });
 }
 
 Future<void> _pumpScreen(
   WidgetTester tester,
   StudyGroupProvider provider, {
+  String creatorId = 'test-user-1',
   bool settle = true,
 }) async {
   _setTestViewport(tester);
   await tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(useMaterial3: true),
-      home: StudyGroupDiscoveryScreen(provider: provider),
+      home: StudyGroupDiscoveryScreen(provider: provider, creatorId: creatorId),
     ),
   );
   if (settle) await tester.pumpAndSettle();
+}
+
+Future<void> _openAndSubmitCreateForm(
+  WidgetTester tester,
+  String name,
+  String subject,
+) async {
+  await tester.tap(find.byKey(const ValueKey('study-group-create-action')));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const ValueKey('create-group-name')), name);
+  await tester.tap(find.byKey(const ValueKey('create-group-subject')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(subject).last);
+  await tester.pumpAndSettle();
+  await tester.enterText(
+    find.byKey(const ValueKey('create-group-description')),
+    'A focused group for $subject.',
+  );
+  await tester.ensureVisible(find.byKey(const ValueKey('create-group-submit')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('create-group-submit')));
+  await tester.pumpAndSettle();
 }
 
 void _setTestViewport(WidgetTester tester) {
@@ -291,9 +467,14 @@ StudyGroup _group({
 }
 
 class _FakeProvider implements StudyGroupProvider {
-  const _FakeProvider(this.loader);
+  _FakeProvider(this.loader, {this.onCreate});
 
   final Future<List<StudyGroup>> Function() loader;
+  final Future<StudyGroup> Function(StudyGroupDraft draft, String creatorId)?
+  onCreate;
+  int createCalls = 0;
+  StudyGroupDraft? lastDraft;
+  String? lastCreatorId;
 
   @override
   Future<List<StudyGroup>> loadGroups() => loader();
@@ -306,7 +487,14 @@ class _FakeProvider implements StudyGroupProvider {
   Future<StudyGroup> createGroup(
     StudyGroupDraft draft, {
     required String creatorId,
-  }) => throw UnimplementedError();
+  }) async {
+    createCalls++;
+    lastDraft = draft;
+    lastCreatorId = creatorId;
+    final create = onCreate;
+    if (create == null) throw UnimplementedError();
+    return create(draft, creatorId);
+  }
 
   @override
   Future<StudyGroup> joinGroup(String groupId, {required String userId}) =>
@@ -318,6 +506,9 @@ class _FakeProvider implements StudyGroupProvider {
 }
 
 class _TestUser implements User {
+  @override
+  String get uid => 'authenticated-test-uid';
+
   @override
   String? get displayName => 'Test Student';
 
