@@ -27,6 +27,7 @@ class ScheduleOptimizer {
     required DateTime now,
     bool baseline = false,
     int horizonDays = 7,
+    bool evaluateRecovery = true,
   }) {
     if (horizonDays < 1 || horizonDays > 30) {
       throw ArgumentError('Planning horizon must be 1–30 days.');
@@ -276,6 +277,88 @@ class ScheduleOptimizer {
         'Review workload estimates and split large tasks into smaller tasks.',
         'Request a deadline extension if permitted; never change it automatically.',
       ]);
+    }
+
+    if (evaluateRecovery &&
+        !baseline &&
+        unscheduled.isNotEmpty &&
+        validAvailability &&
+        conflicts.isEmpty) {
+      final candidates = <MapEntry<int, ScheduleResult>>[];
+      final currentBreak = profile.breakMinutes.clamp(0, 30).toInt();
+
+      final options = <int>{
+        math.max(0, currentBreak - 5),
+        math.max(0, currentBreak - 10),
+        0,
+      };
+
+      for (final proposedBreak in options) {
+        if (proposedBreak >= currentBreak) continue;
+
+        final previewProfile = StudentProfile(
+          name: profile.name,
+          program: profile.program,
+          contact: profile.contact,
+          courses: profile.courses,
+          availableDays: profile.availableDays,
+          startMinute: profile.startMinute,
+          endMinute: profile.endMinute,
+          studyMinutes: profile.studyMinutes,
+          breakMinutes: proposedBreak,
+        );
+
+        final preview = generate(
+          profile: previewProfile,
+          tasks: tasks,
+          commitments: commitments,
+          now: now,
+          horizonDays: horizonDays,
+          evaluateRecovery: false,
+        );
+
+        if (preview.conflicts.isEmpty &&
+            preview.unscheduled.length < unscheduled.length) {
+          candidates.add(MapEntry(proposedBreak, preview));
+        }
+      }
+
+      candidates.sort((a, b) {
+        final byUnscheduled = a.value.unscheduled.length.compareTo(
+          b.value.unscheduled.length,
+        );
+        if (byUnscheduled != 0) return byUnscheduled;
+
+        final byRecovery = b.key.compareTo(a.key);
+        if (byRecovery != 0) return byRecovery;
+
+        return a.value.workloadImbalance.compareTo(b.value.workloadImbalance);
+      });
+
+      final ranked = <String>[];
+
+      for (var i = 0; i < candidates.length; i++) {
+        final candidate = candidates[i];
+        final recovered =
+            unscheduled.length - candidate.value.unscheduled.length;
+
+        ranked.add(
+          'Rank ${i + 1}: Optional recovery preview — '
+          'change breaks from $currentBreak to ${candidate.key} minutes. '
+          '$recovered additional task(s) can be scheduled. '
+          '${candidate.value.unscheduled.length} task(s) remain unscheduled. '
+          'Requires your approval; original preferences are unchanged.',
+        );
+      }
+
+      if (ranked.isEmpty) {
+        ranked.add(
+          'No tested recovery-break adjustment improves this schedule. '
+          'Review workload, availability or request an approved extension.',
+        );
+      }
+
+      alternatives.insertAll(0, ranked);
     }
 
     watch.stop();
