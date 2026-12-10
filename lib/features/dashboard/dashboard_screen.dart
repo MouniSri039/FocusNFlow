@@ -1,3 +1,4 @@
+import '../planner/screens/planner_screen.dart';
 import '../profile/screens/profile_screen.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
@@ -102,6 +103,17 @@ class DashboardScreen extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const ProfileScreen()),
+              ),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.calendar_month_outlined),
+              title: const Text('Study planner'),
+              subtitle: const Text('Manage tasks, deadlines and workload'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const PlannerScreen()),
               ),
             ),
           ),
