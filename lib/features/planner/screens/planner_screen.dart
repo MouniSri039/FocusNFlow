@@ -1,3 +1,6 @@
+import 'schedule_screen.dart';
+import 'commitments_screen.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../profile/services/profile_service.dart';
@@ -191,6 +194,26 @@ class _PlannerScreenState extends State<PlannerScreen> {
                 icon: const Icon(Icons.add),
                 label: const Text('Add task'),
               ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CommitmentsScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.event_busy_outlined),
+                label: const Text('Fixed commitments'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ScheduleScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.auto_awesome),
+                label: const Text('Generate study plan'),
+              ),
+
               const SizedBox(height: 20),
               Wrap(
                 spacing: 8,
