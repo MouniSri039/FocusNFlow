@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:focus_n_flow/features/study_groups/logic/study_group_filter.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group_draft.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group_location.dart';
@@ -14,10 +15,102 @@ void main() {
       final provider = SampleStudyGroupProvider(clock: () => createdAt);
 
       final groups = await provider.loadGroups();
+      final ids = groups.map((group) => group.id).toSet();
+      final names = groups.map((group) => group.name).toSet();
+      final subjects = groups.map((group) => group.subject).toSet();
+      final descriptions = groups.map((group) => group.description).toSet();
 
-      expect(groups, isNotEmpty);
+      expect(groups, hasLength(10));
       expect(groups.every((group) => group.id.startsWith('sample-')), isTrue);
+      expect(ids, hasLength(groups.length));
+      expect(names, hasLength(groups.length));
+      expect(subjects, hasLength(groups.length));
+      expect(descriptions, hasLength(groups.length));
+
+      for (final group in groups) {
+        expect(group.name.trim(), isNotEmpty);
+        expect(group.description.trim(), isNotEmpty);
+        expect(group.subject.trim(), isNotEmpty);
+        expect(group.creatorId, isNotEmpty);
+        expect(group.memberIds, contains(group.creatorId));
+        expect(group.memberIds.toSet(), hasLength(group.memberIds.length));
+        expect(group.maxMembers, greaterThan(0));
+        expect(group.memberCount, lessThanOrEqualTo(group.maxMembers));
+        expect(group.meetingLocation, isNotNull);
+        expect(group.meetingSchedule, isNotNull);
+        expect(
+          group.meetingSchedule!.endsAt.isAfter(
+            group.meetingSchedule!.startsAt,
+          ),
+          isTrue,
+        );
+      }
+
+      expect(
+        groups.map((group) => group.creatorId).toSet(),
+        hasLength(groups.length),
+      );
+      expect(
+        groups.any((group) => group.memberCount == group.maxMembers),
+        isTrue,
+      );
+      expect(
+        groups.any((group) => group.memberCount < group.maxMembers),
+        isTrue,
+      );
     });
+
+    test(
+      'sample catalog works with subject and availability filters',
+      () async {
+        final groups = await SampleStudyGroupProvider().loadGroups();
+        const expectedSubjects = {
+          'Mobile Application Development (MAD)',
+          'Web Development',
+          'Data Structures and Algorithms',
+          'AI/ML',
+          'Database Management Systems',
+          'Computer Networks',
+          'Operating Systems',
+          'Software Engineering',
+          'Cloud Computing',
+          'Cybersecurity',
+        };
+
+        expect(groups.map((group) => group.subject).toSet(), expectedSubjects);
+
+        for (final subject in expectedSubjects) {
+          final matches = filterStudyGroups(
+            groups,
+            filters: StudyGroupFilters(subject: subject),
+          );
+          expect(matches, hasLength(1));
+          expect(matches.single.subject, subject);
+        }
+
+        final openGroups = filterStudyGroups(
+          groups,
+          filters: StudyGroupFilters(onlyWithAvailableCapacity: true),
+        );
+        final groupsWithAtLeastThreeSeats = filterStudyGroups(
+          groups,
+          filters: StudyGroupFilters(minimumAvailableSeats: 3),
+        );
+
+        expect(openGroups, isNotEmpty);
+        expect(openGroups.length, lessThan(groups.length));
+        expect(
+          openGroups.every((group) => group.memberCount < group.maxMembers),
+          isTrue,
+        );
+        expect(
+          groupsWithAtLeastThreeSeats.every(
+            (group) => group.maxMembers - group.memberCount >= 3,
+          ),
+          isTrue,
+        );
+      },
+    );
 
     test(
       'returns an unmodifiable group list without exposing provider state',

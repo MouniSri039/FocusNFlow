@@ -7,6 +7,7 @@ import 'package:focus_n_flow/features/dashboard/dashboard_screen.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group_draft.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group_location.dart';
+import 'package:focus_n_flow/features/study_groups/providers/sample_study_group_provider.dart';
 import 'package:focus_n_flow/features/study_groups/providers/study_group_provider.dart';
 import 'package:focus_n_flow/features/study_groups/screens/study_group_discovery_screen.dart';
 
@@ -69,6 +70,45 @@ void main() {
 
     expect(find.byKey(const ValueKey('study-group-card-g2')), findsOneWidget);
     expect(find.byKey(const ValueKey('study-group-card-g1')), findsNothing);
+  });
+
+  testWidgets('sample catalog populates subject options and disclaimer', (
+    tester,
+  ) async {
+    _setTestViewport(tester);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(useMaterial3: true),
+        home: StudyGroupDiscoveryScreen(
+          provider: SampleStudyGroupProvider(),
+          isMockData: true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final dropdown = tester.widget<DropdownButton<String>>(
+      find.byKey(const ValueKey('study-group-subject-filter')),
+    );
+    final subjectOptions = dropdown.items!
+        .map((item) => item.value)
+        .whereType<String>()
+        .where((subject) => subject.isNotEmpty)
+        .toSet();
+
+    expect(subjectOptions, {
+      'Mobile Application Development (MAD)',
+      'Web Development',
+      'Data Structures and Algorithms',
+      'AI/ML',
+      'Database Management Systems',
+      'Computer Networks',
+      'Operating Systems',
+      'Software Engineering',
+      'Cloud Computing',
+      'Cybersecurity',
+    });
+    expect(find.textContaining('SAMPLE DATA'), findsOneWidget);
   });
 
   testWidgets('availability filter hides full groups', (tester) async {
