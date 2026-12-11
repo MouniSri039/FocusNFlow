@@ -57,6 +57,11 @@ class CampusRoomDetailsScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       _DetailLine(
+                        icon: roomTypeIcon(room.roomType),
+                        text: room.roomType.label,
+                      ),
+                      const SizedBox(height: 12),
+                      _DetailLine(
                         icon: Icons.people_outline_rounded,
                         text: 'Capacity for ${room.capacity}',
                       ),

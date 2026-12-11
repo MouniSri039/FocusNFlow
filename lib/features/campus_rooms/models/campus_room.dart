@@ -4,6 +4,15 @@
 /// repository can map its storage format into [CampusRoom].
 enum CampusRoomType { studyRoom, computerLab, meetingRoom, collaborationSpace }
 
+extension CampusRoomTypeLabel on CampusRoomType {
+  String get label => switch (this) {
+    CampusRoomType.studyRoom => 'Study Room',
+    CampusRoomType.computerLab => 'Computer Lab',
+    CampusRoomType.meetingRoom => 'Meeting Room',
+    CampusRoomType.collaborationSpace => 'Collaboration Space',
+  };
+}
+
 class CampusRoom {
   CampusRoom({
     required String id,
