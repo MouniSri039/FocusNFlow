@@ -38,6 +38,7 @@ class NotificationService {
       if (settings.authorizationStatus == AuthorizationStatus.authorized ||
           settings.authorizationStatus == AuthorizationStatus.provisional) {
         await messaging.subscribeToTopic(announcementTopic);
+        debugPrint('FocusNFlow FCM: topic subscription successful');
       }
 
       final initial = await messaging.getInitialMessage();
@@ -45,7 +46,8 @@ class NotificationService {
       if (initial != null) {
         _openMessage(initial);
       }
-    } catch (_) {
+    } catch (error) {
+      debugPrint('FocusNFlow FCM: setup failed (${error.runtimeType})');
       // Notification setup must not interrupt app usage.
     }
   }
@@ -53,13 +55,18 @@ class NotificationService {
   static bool isAllowedDestination(Object? value) => value == 'planner';
 
   static void _showMessage(RemoteMessage message) {
+    debugPrint('FocusNFlow FCM: foreground message received');
+    debugPrint(
+      'FocusNFlow FCM: messenger ready = ${messengerKey.currentState != null}',
+    );
+    messengerKey.currentState?.clearSnackBars();
     final title = message.notification?.title ?? 'FocusNFlow';
     final body = message.notification?.body ?? '';
 
     messengerKey.currentState?.showSnackBar(
       SnackBar(
         content: Text('$title\n$body'),
-        duration: const Duration(seconds: 5),
+        duration: const Duration(seconds: 30),
         action: isAllowedDestination(message.data['screen'])
             ? SnackBarAction(
                 label: 'Open',
@@ -71,6 +78,7 @@ class NotificationService {
   }
 
   static void _openMessage(RemoteMessage message) {
+    debugPrint('FocusNFlow FCM: notification navigation requested');
     if (!isAllowedDestination(message.data['screen'])) return;
     if (FirebaseAuth.instance.currentUser == null) return;
 
