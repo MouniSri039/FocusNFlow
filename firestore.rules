@@ -11,6 +11,11 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, create, update, delete: if isOwner(uid);
 
+      match /statistics/{documentId} {
+        allow read: if isOwner(uid);
+        allow write: if false;
+      }
+
       match /tasks/{taskId} {
         allow read, write: if isOwner(uid);
       }

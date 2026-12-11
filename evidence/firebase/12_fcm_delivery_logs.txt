@@ -1,0 +1,11 @@
+12-11 15:49:20.813  6926  6926 D FLTFireMsgReceiver: broadcast received for message
+12-11 15:49:31.773  7067  7092 D FirebaseMessaging: Topic subscribe for: focusnflow_announcements succeeded.
+12-11 15:49:31.773  7067  7092 D FirebaseMessaging: topic sync succeeded
+12-11 15:54:21.755  7067  7092 D FirebaseMessaging: Topic subscribe for: focusnflow_announcements succeeded.
+12-11 15:54:21.755  7067  7092 D FirebaseMessaging: topic sync succeeded
+12-11 15:54:27.957  7410  7434 D FirebaseMessaging: Topic subscribe for: focusnflow_announcements succeeded.
+12-11 15:54:27.957  7410  7434 D FirebaseMessaging: topic sync succeeded
+12-11 15:54:44.102  7410  7410 D FLTFireMsgReceiver: broadcast received for message
+12-11 15:56:42.761  7656  7725 D FirebaseMessaging: Topic subscribe for: focusnflow_announcements succeeded.
+12-11 15:56:42.762  7656  7725 D FirebaseMessaging: topic sync succeeded
+12-11 15:56:42.782  7656  7656 I flutter : FocusNFlow FCM: topic subscription successful

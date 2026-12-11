@@ -1,3 +1,4 @@
+import 'study_summary_screen.dart';
 import 'schedule_screen.dart';
 import 'commitments_screen.dart';
 
@@ -194,6 +195,17 @@ class _PlannerScreenState extends State<PlannerScreen> {
                 icon: const Icon(Icons.add),
                 label: const Text('Add task'),
               ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const StudySummaryScreen(),
+                  ),
+                ),
+                icon: const Icon(Icons.analytics_outlined),
+                label: const Text('Study summary'),
+              ),
+
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).push(
