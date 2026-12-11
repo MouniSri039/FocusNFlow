@@ -1,3 +1,5 @@
+import 'core/services/analytics_service.dart';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 
@@ -22,6 +24,7 @@ class FocusNFlowApp extends StatelessWidget {
       title: 'FocusNFlow',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      navigatorObservers: [AnalyticsService.observer],
       home: const AuthGate(),
     );
   }
