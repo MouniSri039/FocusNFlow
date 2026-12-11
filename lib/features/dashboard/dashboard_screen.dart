@@ -7,6 +7,7 @@ import '../campus_rooms/screens/campus_room_discovery_screen.dart';
 import '../group_chat/providers/sample_group_chat_provider.dart';
 import '../study_groups/providers/sample_study_group_provider.dart';
 import '../study_groups/screens/study_group_discovery_screen.dart';
+import '../study_sessions/providers/sample_study_session_provider.dart';
 
 class DashboardScreen extends StatelessWidget {
   final User user;
@@ -117,11 +118,15 @@ class DashboardScreen extends StatelessWidget {
                 final groupChatProvider = SampleGroupChatProvider(
                   studyGroupProvider: studyGroupProvider,
                 );
+                final studySessionProvider = SampleStudySessionProvider(
+                  studyGroupProvider: studyGroupProvider,
+                );
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => StudyGroupDiscoveryScreen(
                       provider: studyGroupProvider,
                       chatProvider: groupChatProvider,
+                      sessionProvider: studySessionProvider,
                       currentUserId: user.uid,
                       isMockData: true,
                     ),

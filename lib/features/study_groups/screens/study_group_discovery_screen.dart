@@ -5,6 +5,7 @@ import '../../group_chat/providers/group_chat_provider.dart';
 import '../logic/study_group_filter.dart';
 import '../models/study_group.dart';
 import '../providers/study_group_provider.dart';
+import '../../study_sessions/providers/study_session_provider.dart';
 import 'create_study_group_screen.dart';
 import 'study_group_details_screen.dart';
 import '../widgets/study_group_card.dart';
@@ -14,12 +15,14 @@ class StudyGroupDiscoveryScreen extends StatefulWidget {
     super.key,
     required this.provider,
     required this.chatProvider,
+    required this.sessionProvider,
     required this.currentUserId,
     this.isMockData = false,
   });
 
   final StudyGroupProvider provider;
   final GroupChatProvider chatProvider;
+  final StudySessionProvider sessionProvider;
   final String currentUserId;
   final bool isMockData;
 
@@ -350,6 +353,7 @@ class _StudyGroupDiscoveryScreenState extends State<StudyGroupDiscoveryScreen> {
                           group: group,
                           provider: widget.provider,
                           chatProvider: widget.chatProvider,
+                          sessionProvider: widget.sessionProvider,
                           currentUserId: widget.currentUserId,
                           onMembershipChanged: _retry,
                         ),

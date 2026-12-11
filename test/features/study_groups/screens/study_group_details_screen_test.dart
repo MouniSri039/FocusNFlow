@@ -13,6 +13,8 @@ import 'package:focus_n_flow/features/study_groups/models/study_group_meeting_sc
 import 'package:focus_n_flow/features/study_groups/providers/study_group_provider.dart';
 import 'package:focus_n_flow/features/study_groups/screens/study_group_details_screen.dart';
 import 'package:focus_n_flow/features/study_groups/screens/study_group_discovery_screen.dart';
+import 'package:focus_n_flow/features/study_sessions/providers/sample_study_session_provider.dart';
+import 'package:focus_n_flow/features/study_sessions/screens/study_session_list_screen.dart';
 
 void main() {
   testWidgets('renders group, creator, membership and local meeting info', (
@@ -67,6 +69,133 @@ void main() {
       find.byKey(const ValueKey('study-group-detail-schedule')),
       findsNothing,
     );
+  });
+
+  testWidgets(
+    'member and creator can open study sessions with correct identity',
+    (tester) async {
+      final group = _group();
+      final provider = _FakeProvider([group]);
+      final sessionProvider = SampleStudySessionProvider(
+        studyGroupProvider: provider,
+        initialSessions: const [],
+      );
+      await _pumpDetails(
+        tester,
+        group,
+        provider: provider,
+        sessionProvider: sessionProvider,
+        currentUserId: 'student-1',
+      );
+
+      expect(
+        find.byKey(const ValueKey('study-group-open-sessions')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('study-group-open-sessions')));
+      await tester.pumpAndSettle();
+
+      final route = tester.widget<StudySessionListScreen>(
+        find.byType(StudySessionListScreen),
+      );
+      expect(route.group.id, group.id);
+      expect(route.currentUserId, 'student-1');
+      expect(route.provider, same(sessionProvider));
+      expect(find.text('No sessions yet'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+      await _pumpDetails(
+        tester,
+        group,
+        provider: provider,
+        sessionProvider: sessionProvider,
+        currentUserId: group.creatorId,
+      );
+      expect(
+        find.byKey(const ValueKey('study-group-open-sessions')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('study-group-open-sessions')));
+      await tester.pumpAndSettle();
+      final creatorRoute = tester.widget<StudySessionListScreen>(
+        find.byType(StudySessionListScreen),
+      );
+      expect(creatorRoute.group.id, group.id);
+      expect(creatorRoute.currentUserId, group.creatorId);
+      expect(creatorRoute.provider, same(sessionProvider));
+    },
+  );
+
+  testWidgets('nonmember does not get a study sessions action', (tester) async {
+    await _pumpDetails(tester, _group(), currentUserId: 'outsider');
+    expect(
+      find.byKey(const ValueKey('study-group-open-sessions')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('membership is rechecked before opening sessions', (
+    tester,
+  ) async {
+    final group = _group();
+    final provider = _FakeProvider([group]);
+    final sessions = SampleStudySessionProvider(
+      studyGroupProvider: provider,
+      initialSessions: const [],
+    );
+    await _pumpDetails(
+      tester,
+      group,
+      provider: provider,
+      sessionProvider: sessions,
+    );
+    provider.groups[0] = _copyWithMembers(
+      group,
+      group.memberIds.where((member) => member != 'student-1'),
+    );
+
+    await tester.tap(find.byKey(const ValueKey('study-group-open-sessions')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(StudySessionListScreen), findsNothing);
+    expect(
+      find.text('You are no longer a member of this study group.'),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('study-group-open-sessions')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('direct nonmember session navigation is denied by provider', (
+    tester,
+  ) async {
+    final group = _group();
+    final groupProvider = _FakeProvider([group]);
+    final sessions = SampleStudySessionProvider(
+      studyGroupProvider: groupProvider,
+      initialSessions: const [],
+    );
+    tester.view.physicalSize = const Size(430, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StudySessionListScreen(
+          group: group,
+          currentUserId: 'outsider',
+          provider: sessions,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Group member access required'), findsOneWidget);
+    expect(find.byKey(const ValueKey('study-session-create')), findsNothing);
   });
 
   testWidgets('nonmember can join a group with available seats', (
@@ -413,6 +542,10 @@ void main() {
         home: StudyGroupDiscoveryScreen(
           provider: provider,
           chatProvider: chatProvider,
+          sessionProvider: SampleStudySessionProvider(
+            studyGroupProvider: provider,
+            initialSessions: const [],
+          ),
           currentUserId: 'student-1',
         ),
       ),
@@ -470,6 +603,7 @@ Future<void> _pumpDetails(
   StudyGroup group, {
   _FakeProvider? provider,
   GroupChatProvider? chatProvider,
+  SampleStudySessionProvider? sessionProvider,
   String currentUserId = 'student-1',
   VoidCallback? onMembershipChanged,
 }) async {
@@ -490,6 +624,12 @@ Future<void> _pumpDetails(
             SampleGroupChatProvider(
               studyGroupProvider: studyGroupProvider,
               initialMessages: const [],
+            ),
+        sessionProvider:
+            sessionProvider ??
+            SampleStudySessionProvider(
+              studyGroupProvider: studyGroupProvider,
+              initialSessions: const [],
             ),
         currentUserId: currentUserId,
         onMembershipChanged: onMembershipChanged,

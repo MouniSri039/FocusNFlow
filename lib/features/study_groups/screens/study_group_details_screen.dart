@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../group_chat/providers/group_chat_provider.dart';
 import '../../group_chat/screens/group_chat_screen.dart';
+import '../../study_sessions/providers/study_session_provider.dart';
+import '../../study_sessions/screens/study_session_list_screen.dart';
 import '../models/study_group.dart';
 import '../models/study_group_meeting_schedule.dart';
 import '../providers/study_group_provider.dart';
@@ -13,6 +15,7 @@ class StudyGroupDetailsScreen extends StatefulWidget {
     required this.group,
     required this.provider,
     required this.chatProvider,
+    required this.sessionProvider,
     required this.currentUserId,
     this.onMembershipChanged,
   });
@@ -20,6 +23,7 @@ class StudyGroupDetailsScreen extends StatefulWidget {
   final StudyGroup group;
   final StudyGroupProvider provider;
   final GroupChatProvider chatProvider;
+  final StudySessionProvider sessionProvider;
   final String currentUserId;
   final VoidCallback? onMembershipChanged;
 
@@ -35,6 +39,7 @@ class _StudyGroupDetailsScreenState extends State<StudyGroupDetailsScreen> {
   late StudyGroup _group;
   bool _isSaving = false;
   bool _isCheckingChatAccess = false;
+  bool _isCheckingSessionAccess = false;
 
   @override
   void initState() {
@@ -136,6 +141,51 @@ class _StudyGroupDetailsScreenState extends State<StudyGroupDetailsScreen> {
     } catch (_) {
       if (!mounted) return;
       setState(() => _isCheckingChatAccess = false);
+      _showFeedback(
+        'Could not verify group membership. Please try again.',
+        isError: true,
+      );
+    }
+  }
+
+  Future<void> _openStudySessions() async {
+    if (_isCheckingSessionAccess || _isSaving || !_isMember) return;
+    setState(() => _isCheckingSessionAccess = true);
+    try {
+      final latestGroup = await widget.provider.getGroupById(_group.id);
+      if (!mounted) return;
+      setState(() {
+        _isCheckingSessionAccess = false;
+        if (latestGroup != null) _group = latestGroup;
+      });
+
+      if (latestGroup == null) {
+        _showFeedback(
+          'This study group is no longer available.',
+          isError: true,
+        );
+        return;
+      }
+      if (!latestGroup.memberIds.contains(widget.currentUserId)) {
+        _showFeedback(
+          'You are no longer a member of this study group.',
+          isError: true,
+        );
+        return;
+      }
+
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => StudySessionListScreen(
+            group: latestGroup,
+            currentUserId: widget.currentUserId,
+            provider: widget.sessionProvider,
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isCheckingSessionAccess = false);
       _showFeedback(
         'Could not verify group membership. Please try again.',
         isError: true,
@@ -258,6 +308,25 @@ class _StudyGroupDetailsScreenState extends State<StudyGroupDetailsScreen> {
             ),
             const SizedBox(height: 20),
             if (_isMember) ...[
+              OutlinedButton.icon(
+                key: const ValueKey('study-group-open-sessions'),
+                onPressed: _isSaving || _isCheckingSessionAccess
+                    ? null
+                    : _openStudySessions,
+                icon: _isCheckingSessionAccess
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.event_note_outlined),
+                label: Text(
+                  _isCheckingSessionAccess
+                      ? 'Checking access…'
+                      : 'Study Sessions',
+                ),
+              ),
+              const SizedBox(height: 10),
               OutlinedButton.icon(
                 key: const ValueKey('study-group-open-chat'),
                 onPressed: _isSaving || _isCheckingChatAccess
