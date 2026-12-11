@@ -10,6 +10,7 @@ import '../campus_rooms/providers/sample_campus_room_provider.dart';
 import '../campus_rooms/providers/sample_room_request_provider.dart';
 import '../campus_rooms/screens/campus_room_discovery_screen.dart';
 import '../group_chat/providers/sample_group_chat_provider.dart';
+import '../focus_timer/providers/sample_focus_session_provider.dart';
 import '../study_groups/providers/sample_study_group_provider.dart';
 import '../study_groups/screens/study_group_discovery_screen.dart';
 import '../study_sessions/providers/sample_study_session_provider.dart';
@@ -166,7 +167,7 @@ class DashboardScreen extends StatelessWidget {
               title: const Text('Study groups'),
               subtitle: const Text('Browse sample study groups.'),
               trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () {
+              onTap: () async {
                 final studyGroupProvider = SampleStudyGroupProvider();
                 final groupChatProvider = SampleGroupChatProvider(
                   studyGroupProvider: studyGroupProvider,
@@ -174,17 +175,26 @@ class DashboardScreen extends StatelessWidget {
                 final studySessionProvider = SampleStudySessionProvider(
                   studyGroupProvider: studyGroupProvider,
                 );
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => StudyGroupDiscoveryScreen(
-                      provider: studyGroupProvider,
-                      chatProvider: groupChatProvider,
-                      sessionProvider: studySessionProvider,
-                      currentUserId: user.uid,
-                      isMockData: true,
-                    ),
-                  ),
+                final focusSessionProvider = SampleFocusSessionProvider(
+                  studyGroupProvider: studyGroupProvider,
                 );
+                final navigator = Navigator.of(context);
+                try {
+                  await navigator.push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => StudyGroupDiscoveryScreen(
+                        provider: studyGroupProvider,
+                        chatProvider: groupChatProvider,
+                        sessionProvider: studySessionProvider,
+                        focusSessionProvider: focusSessionProvider,
+                        currentUserId: user.uid,
+                        isMockData: true,
+                      ),
+                    ),
+                  );
+                } finally {
+                  await focusSessionProvider.dispose();
+                }
               },
             ),
           ),
