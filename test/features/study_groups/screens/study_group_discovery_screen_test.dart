@@ -73,6 +73,86 @@ void main() {
     expect(find.byKey(const ValueKey('study-group-card-g1')), findsNothing);
   });
 
+  testWidgets(
+    'joining from details reloads results and preserves discovery filters',
+    (tester) async {
+      final currentGroups = [...groups];
+      var loadCalls = 0;
+      final provider = _FakeProvider(
+        () async {
+          loadCalls++;
+          return List.of(currentGroups);
+        },
+        onJoin: (groupId, userId) async {
+          final index = currentGroups.indexWhere(
+            (group) => group.id == groupId,
+          );
+          final group = currentGroups[index];
+          final updated = _group(
+            id: group.id,
+            name: group.name,
+            subject: group.subject,
+            description: group.description,
+            creatorId: group.creatorId,
+            memberIds: [...group.memberIds, userId],
+            maxMembers: group.maxMembers,
+            meetingLocation: group.meetingLocation,
+          );
+          currentGroups[index] = updated;
+          return updated;
+        },
+      );
+      await _pumpScreen(
+        tester,
+        provider,
+        currentUserId: 'authenticated-student',
+      );
+
+      await _search(tester, 'Calculus');
+      await _chooseDropdown(
+        tester,
+        const ValueKey('study-group-subject-filter'),
+        'MATH 201',
+      );
+      expect(find.byKey(const ValueKey('study-group-card-g1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('study-group-card-g2')), findsNothing);
+
+      await tester.tap(find.byKey(const ValueKey('study-group-card-g1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Group details'), findsOneWidget);
+      await tester.tap(
+        find.byKey(const ValueKey('study-group-membership-action')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('You joined "Calculus Workshop".'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('study-group-details-back')));
+      await tester.pumpAndSettle();
+
+      expect(loadCalls, 2);
+      expect(provider.lastMembershipUserId, 'authenticated-student');
+      expect(find.text('3/4 members'), findsOneWidget);
+      expect(find.text('1 seat available'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('study-group-search')))
+            .controller!
+            .text,
+        'Calculus',
+      );
+      expect(
+        tester
+            .widget<DropdownButton<String>>(
+              find.byKey(const ValueKey('study-group-subject-filter')),
+            )
+            .value,
+        'MATH 201',
+      );
+      expect(find.byKey(const ValueKey('study-group-card-g1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('study-group-card-g2')), findsNothing);
+    },
+  );
+
   testWidgets('sample catalog populates subject options and disclaimer', (
     tester,
   ) async {
@@ -82,7 +162,7 @@ void main() {
         theme: ThemeData(useMaterial3: true),
         home: StudyGroupDiscoveryScreen(
           provider: SampleStudyGroupProvider(),
-          creatorId: 'test-user-uid',
+          currentUserId: 'test-user-uid',
           isMockData: true,
         ),
       ),
@@ -238,7 +318,11 @@ void main() {
           return created;
         },
       );
-      await _pumpScreen(tester, provider, creatorId: 'authenticated-student');
+      await _pumpScreen(
+        tester,
+        provider,
+        currentUserId: 'authenticated-student',
+      );
 
       await _search(tester, 'Biology');
       await _chooseDropdown(
@@ -338,7 +422,7 @@ void main() {
       () async => groups,
       onCreate: (_, _) async => throw StateError('creation failed'),
     );
-    await _pumpScreen(tester, provider, creatorId: 'test-user-uid');
+    await _pumpScreen(tester, provider, currentUserId: 'test-user-uid');
 
     await _openAndSubmitCreateForm(tester, 'Failure Case', 'Cybersecurity');
 
@@ -366,7 +450,7 @@ void main() {
     final discovery = tester.widget<StudyGroupDiscoveryScreen>(
       find.byType(StudyGroupDiscoveryScreen),
     );
-    expect(discovery.creatorId, 'authenticated-test-uid');
+    expect(discovery.currentUserId, 'authenticated-test-uid');
 
     await tester.tap(find.byKey(const ValueKey('study-group-create-action')));
     await tester.pumpAndSettle();
@@ -381,14 +465,17 @@ void main() {
 Future<void> _pumpScreen(
   WidgetTester tester,
   StudyGroupProvider provider, {
-  String creatorId = 'test-user-1',
+  String currentUserId = 'test-user-1',
   bool settle = true,
 }) async {
   _setTestViewport(tester);
   await tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(useMaterial3: true),
-      home: StudyGroupDiscoveryScreen(provider: provider, creatorId: creatorId),
+      home: StudyGroupDiscoveryScreen(
+        provider: provider,
+        currentUserId: currentUserId,
+      ),
     ),
   );
   if (settle) await tester.pumpAndSettle();
@@ -467,14 +554,17 @@ StudyGroup _group({
 }
 
 class _FakeProvider implements StudyGroupProvider {
-  _FakeProvider(this.loader, {this.onCreate});
+  _FakeProvider(this.loader, {this.onCreate, this.onJoin});
 
   final Future<List<StudyGroup>> Function() loader;
   final Future<StudyGroup> Function(StudyGroupDraft draft, String creatorId)?
   onCreate;
+  final Future<StudyGroup> Function(String groupId, String userId)? onJoin;
   int createCalls = 0;
+  int joinCalls = 0;
   StudyGroupDraft? lastDraft;
   String? lastCreatorId;
+  String? lastMembershipUserId;
 
   @override
   Future<List<StudyGroup>> loadGroups() => loader();
@@ -497,8 +587,13 @@ class _FakeProvider implements StudyGroupProvider {
   }
 
   @override
-  Future<StudyGroup> joinGroup(String groupId, {required String userId}) =>
-      throw UnimplementedError();
+  Future<StudyGroup> joinGroup(String groupId, {required String userId}) {
+    joinCalls++;
+    lastMembershipUserId = userId;
+    final join = onJoin;
+    if (join == null) throw UnimplementedError();
+    return join(groupId, userId);
+  }
 
   @override
   Future<StudyGroup> leaveGroup(String groupId, {required String userId}) =>

@@ -12,12 +12,12 @@ class StudyGroupDiscoveryScreen extends StatefulWidget {
   const StudyGroupDiscoveryScreen({
     super.key,
     required this.provider,
-    required this.creatorId,
+    required this.currentUserId,
     this.isMockData = false,
   });
 
   final StudyGroupProvider provider;
-  final String creatorId;
+  final String currentUserId;
   final bool isMockData;
 
   @override
@@ -78,7 +78,7 @@ class _StudyGroupDiscoveryScreenState extends State<StudyGroupDiscoveryScreen> {
         MaterialPageRoute<StudyGroup>(
           builder: (_) => CreateStudyGroupScreen(
             provider: widget.provider,
-            creatorId: widget.creatorId,
+            creatorId: widget.currentUserId,
           ),
         ),
       );
@@ -341,11 +341,13 @@ class _StudyGroupDiscoveryScreenState extends State<StudyGroupDiscoveryScreen> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: StudyGroupCard(
                     group: group,
-                    onTap: () => Navigator.of(context).push(
+                    onTap: () => Navigator.of(context).push<void>(
                       MaterialPageRoute<void>(
                         builder: (_) => StudyGroupDetailsScreen(
                           group: group,
                           provider: widget.provider,
+                          currentUserId: widget.currentUserId,
+                          onMembershipChanged: _retry,
                         ),
                       ),
                     ),

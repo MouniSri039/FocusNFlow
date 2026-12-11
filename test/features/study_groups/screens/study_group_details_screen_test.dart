@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group.dart';
@@ -9,7 +11,7 @@ import 'package:focus_n_flow/features/study_groups/screens/study_group_details_s
 import 'package:focus_n_flow/features/study_groups/screens/study_group_discovery_screen.dart';
 
 void main() {
-  testWidgets('renders group, creator, membership and meeting information', (
+  testWidgets('renders group, creator, membership and local meeting info', (
     tester,
   ) async {
     final startUtc = DateTime.utc(2027, 1, 12, 15);
@@ -24,14 +26,13 @@ void main() {
       ),
     );
 
-    await _pumpDetails(tester, group);
+    await _pumpDetails(tester, group, currentUserId: 'student-1');
 
     expect(find.text('Algorithms Study Circle'), findsOneWidget);
     expect(find.text('Data Structures and Algorithms'), findsOneWidget);
     expect(find.text('Work through graph problems together.'), findsOneWidget);
     expect(find.text('professor-sample-1'), findsOneWidget);
     expect(find.text('3 of 6'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
     expect(find.text('Engineering Library, Room 204'), findsOneWidget);
     final localStart = startUtc.toLocal();
     final localEnd = endUtc.toLocal();
@@ -48,15 +49,7 @@ void main() {
     expect(find.textContaining(expectedDate), findsOneWidget);
     expect(find.textContaining(expectedStart), findsOneWidget);
     expect(find.textContaining(expectedEnd), findsOneWidget);
-
-    final joinButton = tester.widget<FilledButton>(
-      find.byKey(const ValueKey('study-group-join-coming-soon')),
-    );
-    expect(joinButton.onPressed, isNull);
-    expect(
-      find.text('Membership changes are not available yet.'),
-      findsOneWidget,
-    );
+    expect(find.text('Leave Group'), findsOneWidget);
   });
 
   testWidgets('shows helpful values when location and schedule are absent', (
@@ -72,21 +65,240 @@ void main() {
     );
   });
 
-  testWidgets('handles empty optional description and a full group', (
+  testWidgets('nonmember can join a group with available seats', (
     tester,
   ) async {
+    final provider = _FakeProvider([_group()]);
     await _pumpDetails(
       tester,
-      _group(
-        description: '',
-        memberIds: const ['professor-sample-1', 'student-1', 'student-2'],
-        maxMembers: 3,
-      ),
+      _group(),
+      provider: provider,
+      currentUserId: 'student-new',
     );
 
-    expect(find.text('No description has been provided.'), findsOneWidget);
-    expect(find.text('3 of 3'), findsOneWidget);
-    expect(find.text('0'), findsOneWidget);
+    final button = tester.widget<FilledButton>(
+      find.byKey(const ValueKey('study-group-membership-action')),
+    );
+    expect(find.text('Join Group'), findsOneWidget);
+    expect(button.onPressed, isNotNull);
+  });
+
+  testWidgets('full group has disabled Join action', (tester) async {
+    final full = _group(
+      memberIds: const ['professor-sample-1', 'student-1', 'student-2'],
+      maxMembers: 3,
+    );
+    await _pumpDetails(tester, full, currentUserId: 'student-new');
+
+    final button = tester.widget<FilledButton>(
+      find.byKey(const ValueKey('study-group-membership-action')),
+    );
+    expect(find.text('Join Group'), findsOneWidget);
+    expect(button.onPressed, isNull);
+    expect(find.text('This group is full.'), findsOneWidget);
+  });
+
+  testWidgets('existing member can leave', (tester) async {
+    await _pumpDetails(tester, _group(), currentUserId: 'student-1');
+
+    final button = tester.widget<FilledButton>(
+      find.byKey(const ValueKey('study-group-membership-action')),
+    );
+    expect(find.text('Leave Group'), findsOneWidget);
+    expect(button.onPressed, isNotNull);
+  });
+
+  testWidgets('creator sees Creator status and cannot leave', (tester) async {
+    await _pumpDetails(tester, _group(), currentUserId: 'professor-sample-1');
+
+    final button = tester.widget<FilledButton>(
+      find.byKey(const ValueKey('study-group-membership-action')),
+    );
+    expect(find.text('Creator'), findsOneWidget);
+    expect(button.onPressed, isNull);
+  });
+
+  testWidgets('successful join updates counts and action immediately', (
+    tester,
+  ) async {
+    final group = _group();
+    final provider = _FakeProvider([group]);
+    await _pumpDetails(
+      tester,
+      group,
+      provider: provider,
+      currentUserId: 'student-new',
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey('study-group-membership-action')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(provider.joinCalls, 1);
+    expect(provider.lastUserId, 'student-new');
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('study-group-detail-member-count')),
+        matching: find.text('4 of 6'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('study-group-detail-available-seats')),
+        matching: find.text('2'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Leave Group'), findsOneWidget);
+    expect(find.text('You joined "Algorithms Study Circle".'), findsOneWidget);
+  });
+
+  testWidgets('successful leave updates counts and action immediately', (
+    tester,
+  ) async {
+    final group = _group();
+    final provider = _FakeProvider([group]);
+    await _pumpDetails(
+      tester,
+      group,
+      provider: provider,
+      currentUserId: 'student-1',
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey('study-group-membership-action')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(provider.leaveCalls, 1);
+    expect(provider.lastUserId, 'student-1');
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('study-group-detail-member-count')),
+        matching: find.text('2 of 6'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('study-group-detail-available-seats')),
+        matching: find.text('4'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Join Group'), findsOneWidget);
+    expect(find.text('You left "Algorithms Study Circle".'), findsOneWidget);
+  });
+
+  testWidgets(
+    'provider error displays feedback and leaves snapshot unchanged',
+    (tester) async {
+      final provider = _FakeProvider([
+        _group(),
+      ], onJoin: (_, _) async => throw StateError('network unavailable'));
+      await _pumpDetails(
+        tester,
+        _group(),
+        provider: provider,
+        currentUserId: 'student-new',
+      );
+
+      await tester.tap(
+        find.byKey(const ValueKey('study-group-membership-action')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Could not join the study group. Please try again.'),
+        findsOneWidget,
+      );
+      expect(find.text('3 of 6'), findsOneWidget);
+      expect(find.text('Join Group'), findsOneWidget);
+    },
+  );
+
+  testWidgets('repeated taps while joining produce only one provider call', (
+    tester,
+  ) async {
+    final completer = Completer<StudyGroup>();
+    final provider = _FakeProvider([
+      _group(),
+    ], onJoin: (_, _) => completer.future);
+    await _pumpDetails(
+      tester,
+      _group(),
+      provider: provider,
+      currentUserId: 'student-new',
+    );
+
+    final action = find.byKey(const ValueKey('study-group-membership-action'));
+    await tester.tap(action);
+    await tester.pump();
+    expect(provider.joinCalls, 1);
+    expect(tester.widget<FilledButton>(action).onPressed, isNull);
+
+    // Attempt another tap while the first provider request is pending.
+    await tester.tap(action, warnIfMissed: false);
+    await tester.pump();
+    expect(provider.joinCalls, 1);
+
+    completer.complete(
+      _copyWithMembers(_group(), [
+        'professor-sample-1',
+        'student-1',
+        'student-2',
+        'student-new',
+      ]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Leave Group'), findsOneWidget);
+  });
+
+  testWidgets('leave provider error preserves membership and shows feedback', (
+    tester,
+  ) async {
+    final provider = _FakeProvider([
+      _group(),
+    ], onLeave: (_, _) async => throw StateError('network unavailable'));
+    await _pumpDetails(
+      tester,
+      _group(),
+      provider: provider,
+      currentUserId: 'student-1',
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey('study-group-membership-action')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Could not leave the study group. Please try again.'),
+      findsOneWidget,
+    );
+    expect(find.text('3 of 6'), findsOneWidget);
+    expect(find.text('Leave Group'), findsOneWidget);
+  });
+
+  testWidgets('successful membership change notifies its host', (tester) async {
+    var changed = false;
+    final group = _group();
+    await _pumpDetails(
+      tester,
+      group,
+      provider: _FakeProvider([group]),
+      currentUserId: 'student-new',
+      onMembershipChanged: () => changed = true,
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey('study-group-membership-action')),
+    );
+    await tester.pumpAndSettle();
+
+    expect(changed, isTrue);
   });
 
   testWidgets('back control preserves search and subject filter', (
@@ -109,7 +321,7 @@ void main() {
         theme: ThemeData(useMaterial3: true),
         home: StudyGroupDiscoveryScreen(
           provider: provider,
-          creatorId: 'student-1',
+          currentUserId: 'student-1',
         ),
       ),
     );
@@ -132,6 +344,7 @@ void main() {
     );
     expect(details.group, same(group));
     expect(details.provider, same(provider));
+    expect(details.currentUserId, 'student-1');
 
     await tester.tap(find.byKey(const ValueKey('study-group-details-back')));
     await tester.pumpAndSettle();
@@ -160,7 +373,13 @@ void main() {
   });
 }
 
-Future<void> _pumpDetails(WidgetTester tester, StudyGroup group) async {
+Future<void> _pumpDetails(
+  WidgetTester tester,
+  StudyGroup group, {
+  _FakeProvider? provider,
+  String currentUserId = 'student-1',
+  VoidCallback? onMembershipChanged,
+}) async {
   tester.view.physicalSize = const Size(430, 1000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -171,7 +390,9 @@ Future<void> _pumpDetails(WidgetTester tester, StudyGroup group) async {
       theme: ThemeData(useMaterial3: true),
       home: StudyGroupDetailsScreen(
         group: group,
-        provider: _FakeProvider([group]),
+        provider: provider ?? _FakeProvider([group]),
+        currentUserId: currentUserId,
+        onMembershipChanged: onMembershipChanged,
       ),
     ),
   );
@@ -206,10 +427,30 @@ StudyGroup _group({
   );
 }
 
+StudyGroup _copyWithMembers(StudyGroup group, Iterable<String> members) {
+  return StudyGroup(
+    id: group.id,
+    name: group.name,
+    description: group.description,
+    subject: group.subject,
+    creatorId: group.creatorId,
+    memberIds: members,
+    maxMembers: group.maxMembers,
+    meetingLocation: group.meetingLocation,
+    meetingSchedule: group.meetingSchedule,
+    createdAt: group.createdAt,
+  );
+}
+
 class _FakeProvider implements StudyGroupProvider {
-  const _FakeProvider(this.groups);
+  _FakeProvider(this.groups, {this.onJoin, this.onLeave});
 
   final List<StudyGroup> groups;
+  final Future<StudyGroup> Function(String groupId, String userId)? onJoin;
+  final Future<StudyGroup> Function(String groupId, String userId)? onLeave;
+  int joinCalls = 0;
+  int leaveCalls = 0;
+  String? lastUserId;
 
   @override
   Future<List<StudyGroup>> loadGroups() async => groups;
@@ -224,10 +465,25 @@ class _FakeProvider implements StudyGroupProvider {
   }) => throw UnimplementedError();
 
   @override
-  Future<StudyGroup> joinGroup(String groupId, {required String userId}) =>
-      throw UnimplementedError();
+  Future<StudyGroup> joinGroup(String groupId, {required String userId}) {
+    joinCalls++;
+    lastUserId = userId;
+    return onJoin?.call(groupId, userId) ??
+        Future.value(
+          _copyWithMembers(groups.first, [...groups.first.memberIds, userId]),
+        );
+  }
 
   @override
-  Future<StudyGroup> leaveGroup(String groupId, {required String userId}) =>
-      throw UnimplementedError();
+  Future<StudyGroup> leaveGroup(String groupId, {required String userId}) {
+    leaveCalls++;
+    lastUserId = userId;
+    return onLeave?.call(groupId, userId) ??
+        Future.value(
+          _copyWithMembers(
+            groups.first,
+            groups.first.memberIds.where((member) => member != userId),
+          ),
+        );
+  }
 }
