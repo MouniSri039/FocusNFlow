@@ -2,12 +2,24 @@
 ///
 /// This is a domain model, not a Firestore document definition. A future
 /// repository can map its storage format into [CampusRoom].
+enum CampusRoomType { studyRoom, computerLab, meetingRoom, collaborationSpace }
+
+extension CampusRoomTypeLabel on CampusRoomType {
+  String get label => switch (this) {
+    CampusRoomType.studyRoom => 'Study Room',
+    CampusRoomType.computerLab => 'Computer Lab',
+    CampusRoomType.meetingRoom => 'Meeting Room',
+    CampusRoomType.collaborationSpace => 'Collaboration Space',
+  };
+}
+
 class CampusRoom {
   CampusRoom({
     required String id,
     required String name,
     required String building,
     required int capacity,
+    required this.roomType,
     this.floor,
     this.description,
     Iterable<String> amenities = const [],
@@ -21,6 +33,7 @@ class CampusRoom {
   final String name;
   final String building;
   final int capacity;
+  final CampusRoomType roomType;
   final int? floor;
   final String? description;
   final List<String> amenities;

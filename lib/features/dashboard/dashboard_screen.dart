@@ -6,14 +6,23 @@ import 'package:flutter/material.dart';
 
 import '../../core/services/auth_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../campus_rooms/providers/sample_campus_room_provider.dart';
+import '../campus_rooms/providers/sample_room_request_provider.dart';
 import '../campus_rooms/screens/campus_room_discovery_screen.dart';
+import '../group_chat/providers/sample_group_chat_provider.dart';
 import '../study_groups/providers/sample_study_group_provider.dart';
 import '../study_groups/screens/study_group_discovery_screen.dart';
+import '../study_sessions/providers/sample_study_session_provider.dart';
 
 class DashboardScreen extends StatelessWidget {
   final User user;
+  final Stream<String?>? authenticatedUserIds;
 
-  const DashboardScreen({super.key, required this.user});
+  const DashboardScreen({
+    super.key,
+    required this.user,
+    this.authenticatedUserIds,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -123,11 +132,32 @@ class DashboardScreen extends StatelessWidget {
               title: const Text('Campus room discovery'),
               subtitle: const Text('Browse sample campus study spaces.'),
               trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const CampusRoomDiscoveryScreen(),
-                ),
-              ),
+              onTap: () async {
+                final roomProvider = const SampleCampusRoomProvider();
+                final requestProvider = SampleRoomRequestProvider(
+                  roomProvider: roomProvider,
+                  requesterId: user.uid,
+                );
+                final authUserIds =
+                    authenticatedUserIds ??
+                    FirebaseAuth.instance.userChanges().map(
+                      (authenticatedUser) => authenticatedUser?.uid,
+                    );
+                final navigator = Navigator.of(context);
+                try {
+                  await navigator.push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => CampusRoomDiscoveryScreen(
+                        provider: roomProvider,
+                        requestProvider: requestProvider,
+                        authenticatedUserIds: authUserIds,
+                      ),
+                    ),
+                  );
+                } finally {
+                  await requestProvider.dispose();
+                }
+              },
             ),
           ),
           Card(
@@ -136,15 +166,26 @@ class DashboardScreen extends StatelessWidget {
               title: const Text('Study groups'),
               subtitle: const Text('Browse sample study groups.'),
               trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => StudyGroupDiscoveryScreen(
-                    provider: SampleStudyGroupProvider(),
-                    creatorId: user.uid,
-                    isMockData: true,
+              onTap: () {
+                final studyGroupProvider = SampleStudyGroupProvider();
+                final groupChatProvider = SampleGroupChatProvider(
+                  studyGroupProvider: studyGroupProvider,
+                );
+                final studySessionProvider = SampleStudySessionProvider(
+                  studyGroupProvider: studyGroupProvider,
+                );
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => StudyGroupDiscoveryScreen(
+                      provider: studyGroupProvider,
+                      chatProvider: groupChatProvider,
+                      sessionProvider: studySessionProvider,
+                      currentUserId: user.uid,
+                      isMockData: true,
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
           Card(

@@ -1,21 +1,30 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../logic/room_filter.dart';
-import '../models/room_availability.dart';
+import '../logic/room_filter_selection.dart';
+import '../models/campus_room.dart';
 import '../models/room_catalog.dart';
 import '../providers/campus_room_provider.dart';
-import '../providers/sample_campus_room_provider.dart';
+import '../providers/room_request_provider.dart';
 import '../widgets/campus_room_card.dart';
+import '../widgets/room_filter_sheet.dart';
 import 'campus_room_details_screen.dart';
+import 'my_room_requests_screen.dart';
 
 class CampusRoomDiscoveryScreen extends StatefulWidget {
   const CampusRoomDiscoveryScreen({
     super.key,
-    this.provider = const SampleCampusRoomProvider(),
+    required this.provider,
+    required this.requestProvider,
+    this.authenticatedUserIds,
   });
 
   final CampusRoomProvider provider;
+  final RoomRequestProvider requestProvider;
+  final Stream<String?>? authenticatedUserIds;
 
   @override
   State<CampusRoomDiscoveryScreen> createState() =>
@@ -25,21 +34,44 @@ class CampusRoomDiscoveryScreen extends StatefulWidget {
 class _CampusRoomDiscoveryScreenState extends State<CampusRoomDiscoveryScreen> {
   late Future<RoomCatalog> _catalogFuture;
   final _searchController = TextEditingController();
+  StreamSubscription<String?>? _authSubscription;
 
-  String? _building;
-  int? _minimumCapacity;
-  RoomAvailabilityStatus? _availability;
-  RoomCapacitySort? _capacitySort;
+  // Held in this State, which stays mounted beneath the details route, so
+  // search and filters are still applied when the person navigates back.
+  RoomFilterSelection _selection = RoomFilterSelection.none;
 
   @override
   void initState() {
     super.initState();
     _catalogFuture = Future.sync(widget.provider.loadCatalog);
+    _listenForRequesterChanges();
+  }
+
+  @override
+  void didUpdateWidget(covariant CampusRoomDiscoveryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.authenticatedUserIds != widget.authenticatedUserIds ||
+        oldWidget.requestProvider != widget.requestProvider) {
+      _listenForRequesterChanges();
+    }
+  }
+
+  void _listenForRequesterChanges() {
+    unawaited(_authSubscription?.cancel());
+    _authSubscription = widget.authenticatedUserIds?.listen((userId) {
+      if (!mounted || userId?.trim() == widget.requestProvider.requesterId) {
+        return;
+      }
+      // Campus Rooms may be several routes deep. Clear that stack so no screen
+      // can keep showing data scoped to the previous authenticated user.
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    });
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    unawaited(_authSubscription?.cancel());
     super.dispose();
   }
 
@@ -51,12 +83,30 @@ class _CampusRoomDiscoveryScreenState extends State<CampusRoomDiscoveryScreen> {
 
   void _clearFilters() {
     _searchController.clear();
-    setState(() {
-      _building = null;
-      _minimumCapacity = null;
-      _availability = null;
-      _capacitySort = null;
-    });
+    setState(() => _selection = RoomFilterSelection.none);
+  }
+
+  List<CampusRoom> _visibleRooms(RoomCatalog catalog, RoomFilterSelection s) {
+    return filterRooms(
+      catalog.rooms,
+      filters: s.toFilters(searchQuery: _searchController.text),
+      availabilityByRoomId: catalog.availabilityByRoomId,
+    );
+  }
+
+  Future<void> _openFilters(RoomCatalog catalog) async {
+    final buildings =
+        catalog.rooms.map((room) => room.building).toSet().toList()
+          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+    final result = await showRoomFilterSheet(
+      context,
+      selection: _selection,
+      buildings: buildings,
+      facilities: collectRoomFacilities(catalog.rooms),
+      countMatches: (draft) => _visibleRooms(catalog, draft).length,
+    );
+    if (result != null && mounted) setState(() => _selection = result);
   }
 
   @override
@@ -67,6 +117,21 @@ class _CampusRoomDiscoveryScreenState extends State<CampusRoomDiscoveryScreen> {
           'Campus rooms',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
+        actions: [
+          IconButton(
+            key: const ValueKey('open-my-room-requests'),
+            tooltip: 'My requests',
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => MyRoomRequestsScreen(
+                  roomProvider: widget.provider,
+                  requestProvider: widget.requestProvider,
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.event_note_outlined),
+          ),
+        ],
       ),
       body: FutureBuilder<RoomCatalog>(
         future: _catalogFuture,
@@ -88,219 +153,89 @@ class _CampusRoomDiscoveryScreenState extends State<CampusRoomDiscoveryScreen> {
   }
 
   Widget _buildCatalogContent(BuildContext context, RoomCatalog catalog) {
-    final filters = RoomFilters(
-      building: _building,
-      minimumCapacity: _minimumCapacity,
-      availability: _availability,
-      searchQuery: _searchController.text,
-      capacitySort: _capacitySort,
-    );
-    final visibleRooms = filterRooms(
-      catalog.rooms,
-      filters: filters,
-      availabilityByRoomId: catalog.availabilityByRoomId,
-    );
-    final buildings =
-        catalog.rooms.map((room) => room.building).toSet().toList()
-          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final visibleRooms = _visibleRooms(catalog, _selection);
+    final filterCount = _selection.activeFilterCount;
+    final canReset = _selection.isCustomized || _searchController.text != '';
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final controlWidth = constraints.maxWidth > 680
-            ? (constraints.maxWidth - 12) / 2
-            : constraints.maxWidth;
-
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+      children: [
+        if (catalog.isMockData) ...[
+          const _MockDataNotice(),
+          const SizedBox(height: 22),
+        ],
+        Text(
+          'Find your study space',
+          style: Theme.of(context).textTheme.headlineSmall
+              ?.copyWith(color: AppTheme.ink, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Explore rooms across campus and choose a space that fits your study session.',
+          style: TextStyle(color: Color(0xFF626274), height: 1.45),
+        ),
+        const SizedBox(height: 20),
+        Row(
           children: [
-            if (catalog.isMockData) ...[
-              const _MockDataNotice(),
-              const SizedBox(height: 22),
-            ],
-            Text(
-              'Find your study space',
-              style: Theme.of(context).textTheme.headlineSmall
-                  ?.copyWith(color: AppTheme.ink, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Explore rooms across campus and choose a space that fits your study session.',
-              style: TextStyle(color: Color(0xFF626274), height: 1.45),
-            ),
-            const SizedBox(height: 20),
-            Card(
-              margin: EdgeInsets.zero,
-              color: Colors.white,
-              elevation: 0,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-                side: const BorderSide(color: Color(0xFFEAEAF2)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    TextField(
-                      key: const ValueKey('room-search'),
-                      controller: _searchController,
-                      onChanged: (_) => setState(() {}),
-                      textInputAction: TextInputAction.search,
-                      decoration: InputDecoration(
-                        labelText: 'Search rooms or buildings',
-                        prefixIcon: const Icon(Icons.search_rounded),
-                        suffixIcon: _searchController.text.isEmpty
-                            ? null
-                            : IconButton(
-                                tooltip: 'Clear search',
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() {});
-                                },
-                                icon: const Icon(Icons.close_rounded),
-                              ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        SizedBox(
-                          width: controlWidth,
-                          child: _buildDropdown<String>(
-                            key: const ValueKey('building-filter'),
-                            label: 'Building',
-                            value: _building ?? '',
-                            items: [
-                              const DropdownMenuItem(
-                                value: '',
-                                child: Text('All buildings'),
-                              ),
-                              ...buildings.map(
-                                (building) => DropdownMenuItem(
-                                  value: building,
-                                  child: Text(
-                                    building,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ),
-                            ],
-                            onChanged: (value) => setState(
-                              () => _building = value == null || value.isEmpty
-                                  ? null
-                                  : value,
-                            ),
-                          ),
+            Expanded(
+              child: TextField(
+                key: const ValueKey('room-search'),
+                controller: _searchController,
+                onChanged: (_) => setState(() {}),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  labelText: 'Search rooms or buildings',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Clear search',
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {});
+                          },
+                          icon: const Icon(Icons.close_rounded),
                         ),
-                        SizedBox(
-                          width: controlWidth,
-                          child: _buildDropdown<int>(
-                            key: const ValueKey('capacity-filter'),
-                            label: 'Minimum capacity',
-                            value: _minimumCapacity ?? 0,
-                            items: const [
-                              DropdownMenuItem(
-                                value: 0,
-                                child: Text('Any size'),
-                              ),
-                              DropdownMenuItem(
-                                value: 2,
-                                child: Text('2+ people'),
-                              ),
-                              DropdownMenuItem(
-                                value: 4,
-                                child: Text('4+ people'),
-                              ),
-                              DropdownMenuItem(
-                                value: 8,
-                                child: Text('8+ people'),
-                              ),
-                              DropdownMenuItem(
-                                value: 12,
-                                child: Text('12+ people'),
-                              ),
-                            ],
-                            onChanged: (value) => setState(
-                              () =>
-                                  _minimumCapacity = value == 0 ? null : value,
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          width: controlWidth,
-                          child: _buildDropdown<_AvailabilityOption>(
-                            key: const ValueKey('availability-filter'),
-                            label: 'Availability',
-                            value: _availabilityOption(_availability),
-                            items: const [
-                              DropdownMenuItem(
-                                value: _AvailabilityOption.any,
-                                child: Text('Any availability'),
-                              ),
-                              DropdownMenuItem(
-                                value: _AvailabilityOption.available,
-                                child: Text('Available'),
-                              ),
-                              DropdownMenuItem(
-                                value: _AvailabilityOption.occupied,
-                                child: Text('Occupied'),
-                              ),
-                            ],
-                            onChanged: (value) => setState(
-                              () => _availability = switch (value) {
-                                _AvailabilityOption.available =>
-                                  RoomAvailabilityStatus.available,
-                                _AvailabilityOption.occupied =>
-                                  RoomAvailabilityStatus.occupied,
-                                _ => null,
-                              },
-                            ),
-                          ),
-                        ),
-                        SizedBox(
-                          width: controlWidth,
-                          child: _buildDropdown<_CapacitySortOption>(
-                            key: const ValueKey('capacity-sort'),
-                            label: 'Sort by capacity',
-                            value: _capacitySortOption(_capacitySort),
-                            items: const [
-                              DropdownMenuItem(
-                                value: _CapacitySortOption.recommended,
-                                child: Text('Recommended order'),
-                              ),
-                              DropdownMenuItem(
-                                value: _CapacitySortOption.smallestFirst,
-                                child: Text('Smallest first'),
-                              ),
-                              DropdownMenuItem(
-                                value: _CapacitySortOption.largestFirst,
-                                child: Text('Largest first'),
-                              ),
-                            ],
-                            onChanged: (value) => setState(
-                              () => _capacitySort = switch (value) {
-                                _CapacitySortOption.smallestFirst =>
-                                  RoomCapacitySort.ascending,
-                                _CapacitySortOption.largestFirst =>
-                                  RoomCapacitySort.descending,
-                                _ => null,
-                              },
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
                 ),
               ),
             ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
+            const SizedBox(width: 10),
+            Badge(
+              key: const ValueKey('filter-badge'),
+              isLabelVisible: filterCount > 0,
+              label: Text('$filterCount'),
+              child: IconButton.filledTonal(
+                key: const ValueKey('open-filters'),
+                tooltip: filterCount > 0
+                    ? 'Filters ($filterCount active)'
+                    : 'Filters',
+                style: IconButton.styleFrom(minimumSize: const Size(56, 56)),
+                onPressed: () => _openFilters(catalog),
+                icon: const Icon(Icons.tune_rounded),
+              ),
+            ),
+          ],
+        ),
+        if (_selection.isCustomized) ...[
+          const SizedBox(height: 12),
+          _ActiveFilterChips(
+            selection: _selection,
+            onChanged: (next) => setState(() => _selection = next),
+          ),
+        ],
+        const SizedBox(height: 18),
+        // A full-width Wrap keeps the reset button at the right when there is
+        // room and moves it below the count on narrow screens or large text.
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
                     '${visibleRooms.length} ${visibleRooms.length == 1 ? 'room' : 'rooms'}',
                     style: const TextStyle(
                       color: AppTheme.ink,
@@ -308,88 +243,133 @@ class _CampusRoomDiscoveryScreenState extends State<CampusRoomDiscoveryScreen> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                ),
-                TextButton.icon(
-                  onPressed: _clearFilters,
-                  icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                  label: const Text('Reset filters'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            if (visibleRooms.isEmpty)
-              _EmptyState(onReset: _clearFilters)
-            else
-              ...visibleRooms.map((room) {
-                final status = catalog.availabilityByRoomId[room.id];
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: CampusRoomCard(
-                    room: room,
-                    availability: status,
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => CampusRoomDetailsScreen(
-                          room: room,
-                          availability: status,
-                          isMockData: catalog.isMockData,
-                        ),
+                  if (filterCount > 0)
+                    Text(
+                      '$filterCount ${filterCount == 1 ? 'filter' : 'filters'} active',
+                      key: const ValueKey('active-filter-summary'),
+                      style: const TextStyle(
+                        color: Color(0xFF626274),
+                        fontSize: 13,
                       ),
                     ),
-                  ),
-                );
-              }),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildDropdown<T>({
-    required Key key,
-    required String label,
-    required T value,
-    required List<DropdownMenuItem<T>> items,
-    required ValueChanged<T?> onChanged,
-  }) {
-    return InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        contentPadding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<T>(
-          key: key,
-          value: value,
-          isExpanded: true,
-          items: items,
-          onChanged: onChanged,
+                ],
+              ),
+              TextButton.icon(
+                key: const ValueKey('reset-filters'),
+                onPressed: canReset ? _clearFilters : null,
+                icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                label: const Text('Reset filters'),
+              ),
+            ],
+          ),
         ),
-      ),
+        const SizedBox(height: 10),
+        if (visibleRooms.isEmpty)
+          _EmptyState(onReset: _clearFilters)
+        else
+          ...visibleRooms.map((room) {
+            final status = catalog.availabilityByRoomId[room.id];
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: CampusRoomCard(
+                room: room,
+                availability: status,
+                highlightedAmenities: _selection.requiredAmenities,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => CampusRoomDetailsScreen(
+                      room: room,
+                      availability: status,
+                      isMockData: catalog.isMockData,
+                      requestProvider: widget.requestProvider,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+      ],
     );
-  }
-
-  _AvailabilityOption _availabilityOption(RoomAvailabilityStatus? status) {
-    return switch (status) {
-      RoomAvailabilityStatus.available => _AvailabilityOption.available,
-      RoomAvailabilityStatus.occupied => _AvailabilityOption.occupied,
-      null => _AvailabilityOption.any,
-    };
-  }
-
-  _CapacitySortOption _capacitySortOption(RoomCapacitySort? sort) {
-    return switch (sort) {
-      RoomCapacitySort.ascending => _CapacitySortOption.smallestFirst,
-      RoomCapacitySort.descending => _CapacitySortOption.largestFirst,
-      null => _CapacitySortOption.recommended,
-    };
   }
 }
 
-enum _AvailabilityOption { any, available, occupied }
+/// Horizontally scrolling summary of the filters in use. Each chip can be
+/// dismissed on its own without opening the filter sheet.
+class _ActiveFilterChips extends StatelessWidget {
+  const _ActiveFilterChips({required this.selection, required this.onChanged});
 
-enum _CapacitySortOption { recommended, smallestFirst, largestFirst }
+  final RoomFilterSelection selection;
+  final ValueChanged<RoomFilterSelection> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final chips = <Widget>[
+      if (selection.roomType case final type?)
+        _chip(
+          const ValueKey('active-room-type'),
+          type.label,
+          () => onChanged(selection.copyWith(roomType: null)),
+        ),
+      if (selection.building case final building?)
+        _chip(
+          const ValueKey('active-building'),
+          building,
+          () => onChanged(selection.copyWith(building: null)),
+        ),
+      if (selection.minimumCapacity case final minimum?)
+        _chip(
+          const ValueKey('active-capacity'),
+          roomCapacityLabel(minimum),
+          () => onChanged(selection.copyWith(minimumCapacity: null)),
+        ),
+      if (selection.availability case final status?)
+        _chip(
+          const ValueKey('active-availability'),
+          roomAvailabilityLabel(status),
+          () => onChanged(selection.copyWith(availability: null)),
+        ),
+      for (final facility in selection.requiredAmenities)
+        _chip(
+          ValueKey('active-facility-$facility'),
+          facility,
+          () => onChanged(
+            selection.copyWith(
+              requiredAmenities: {...selection.requiredAmenities}
+                ..remove(facility),
+            ),
+          ),
+        ),
+      if (selection.capacitySort case final sort?)
+        _chip(
+          const ValueKey('active-sort'),
+          roomSortLabel(sort),
+          () => onChanged(selection.copyWith(capacitySort: null)),
+        ),
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final chip in chips) ...[chip, const SizedBox(width: 8)],
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(Key key, String label, VoidCallback onRemove) {
+    return InputChip(
+      key: key,
+      label: Text(label),
+      onDeleted: onRemove,
+      deleteButtonTooltipMessage: 'Remove $label',
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      backgroundColor: const Color(0xFFF2F1FF),
+      side: BorderSide.none,
+    );
+  }
+}
 
 class _MockDataNotice extends StatelessWidget {
   const _MockDataNotice();

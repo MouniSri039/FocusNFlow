@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../group_chat/providers/group_chat_provider.dart';
 import '../logic/study_group_filter.dart';
 import '../models/study_group.dart';
 import '../providers/study_group_provider.dart';
+import '../../study_sessions/providers/study_session_provider.dart';
 import 'create_study_group_screen.dart';
 import 'study_group_details_screen.dart';
 import '../widgets/study_group_card.dart';
@@ -12,12 +14,16 @@ class StudyGroupDiscoveryScreen extends StatefulWidget {
   const StudyGroupDiscoveryScreen({
     super.key,
     required this.provider,
-    required this.creatorId,
+    required this.chatProvider,
+    required this.sessionProvider,
+    required this.currentUserId,
     this.isMockData = false,
   });
 
   final StudyGroupProvider provider;
-  final String creatorId;
+  final GroupChatProvider chatProvider;
+  final StudySessionProvider sessionProvider;
+  final String currentUserId;
   final bool isMockData;
 
   @override
@@ -78,7 +84,7 @@ class _StudyGroupDiscoveryScreenState extends State<StudyGroupDiscoveryScreen> {
         MaterialPageRoute<StudyGroup>(
           builder: (_) => CreateStudyGroupScreen(
             provider: widget.provider,
-            creatorId: widget.creatorId,
+            creatorId: widget.currentUserId,
           ),
         ),
       );
@@ -341,11 +347,15 @@ class _StudyGroupDiscoveryScreenState extends State<StudyGroupDiscoveryScreen> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: StudyGroupCard(
                     group: group,
-                    onTap: () => Navigator.of(context).push(
+                    onTap: () => Navigator.of(context).push<void>(
                       MaterialPageRoute<void>(
                         builder: (_) => StudyGroupDetailsScreen(
                           group: group,
                           provider: widget.provider,
+                          chatProvider: widget.chatProvider,
+                          sessionProvider: widget.sessionProvider,
+                          currentUserId: widget.currentUserId,
+                          onMembershipChanged: _retry,
                         ),
                       ),
                     ),
@@ -403,7 +413,7 @@ class _SampleDataNotice extends StatelessWidget {
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'SAMPLE DATA  ·  Demo groups only; no live memberships.',
+              'SAMPLE DATA  \u00B7  Demo groups only; no live memberships.',
               style: TextStyle(color: AppTheme.ink, height: 1.4),
             ),
           ),
