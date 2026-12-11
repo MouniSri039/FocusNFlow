@@ -25,7 +25,10 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.text('Campus room discovery'));
+      final campusRoomTile = find.text('Campus room discovery');
+      await tester.scrollUntilVisible(campusRoomTile, 150);
+      await tester.pumpAndSettle();
+      await tester.tap(campusRoomTile);
       await tester.pumpAndSettle();
       final discovery = tester.widget<CampusRoomDiscoveryScreen>(
         find.byType(CampusRoomDiscoveryScreen),
@@ -61,7 +64,10 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.text('Campus room discovery'));
+      final campusRoomTile = find.text('Campus room discovery');
+      await tester.scrollUntilVisible(campusRoomTile, 150);
+      await tester.pumpAndSettle();
+      await tester.tap(campusRoomTile);
       await tester.pumpAndSettle();
 
       final discovery = tester.widget<CampusRoomDiscoveryScreen>(
