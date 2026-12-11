@@ -52,14 +52,19 @@ void main() {
     await tester.tap(
       find.byKey(const ValueKey('focus-session-action-session-1')),
     );
-    await tester.pumpAndSettle();
+    await _pumpRoute(tester);
     expect(provider.joinedGroupId, 'group-1');
     expect(provider.joinedSessionId, 'session-1');
     expect(provider.joinedUserId, 'member-1');
     expect(find.byType(FocusSessionRoomScreen), findsOneWidget);
-    expect(find.textContaining('coming in the next milestone'), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+    final room = tester.widget<FocusSessionRoomScreen>(
+      find.byType(FocusSessionRoomScreen),
+    );
+    expect(room.group.id, 'group-1');
+    expect(room.currentUserId, 'member-1');
+    expect(room.provider, same(provider));
+    await tester.tap(find.byKey(const ValueKey('focus-session-room-back')));
+    await _pumpRoute(tester);
     await provider.close();
   });
 
@@ -76,10 +81,10 @@ void main() {
     expect(provider.joinCalls, 1);
     expect(find.byType(CircularProgressIndicator), findsWidgets);
     provider.joinCompleter!.complete();
-    await tester.pumpAndSettle();
+    await _pumpRoute(tester);
     expect(find.byType(FocusSessionRoomScreen), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('focus-session-room-back')));
+    await _pumpRoute(tester);
     await provider.close();
   });
 
@@ -104,9 +109,9 @@ void main() {
     expect(createAction.onPressed, isNull);
     expect(provider.joinCalls, 1);
     provider.joinCompleter!.complete();
-    await tester.pumpAndSettle();
-    await tester.pageBack();
-    await tester.pumpAndSettle();
+    await _pumpRoute(tester);
+    await tester.tap(find.byKey(const ValueKey('focus-session-room-back')));
+    await _pumpRoute(tester);
     await provider.close();
   });
 
@@ -237,6 +242,12 @@ Future<void> _pump(WidgetTester tester, _FakeFocusProvider provider) async {
   await tester.pump();
 }
 
+Future<void> _pumpRoute(WidgetTester tester) async {
+  for (var frame = 0; frame < 12; frame++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 StudyGroup _group() => StudyGroup(
   id: 'group-1',
   name: 'Algorithms Circle',
@@ -312,7 +323,9 @@ class _FakeFocusProvider implements FocusSessionProvider {
     String groupId,
     String sessionId, {
     required String userUid,
-  }) => Stream.value(_snapshot(sessionId));
+  }) => Stream<FocusSessionSnapshot>.multi(
+    (controller) => controller.add(_snapshot(sessionId)),
+  );
   @override
   Future<FocusSessionSnapshot> createSession(
     FocusSessionDraft draft, {
