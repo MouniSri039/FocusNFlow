@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -6,18 +8,23 @@ import '../logic/room_filter_selection.dart';
 import '../models/campus_room.dart';
 import '../models/room_catalog.dart';
 import '../providers/campus_room_provider.dart';
-import '../providers/sample_campus_room_provider.dart';
+import '../providers/room_request_provider.dart';
 import '../widgets/campus_room_card.dart';
 import '../widgets/room_filter_sheet.dart';
 import 'campus_room_details_screen.dart';
+import 'my_room_requests_screen.dart';
 
 class CampusRoomDiscoveryScreen extends StatefulWidget {
   const CampusRoomDiscoveryScreen({
     super.key,
-    this.provider = const SampleCampusRoomProvider(),
+    required this.provider,
+    required this.requestProvider,
+    this.authenticatedUserIds,
   });
 
   final CampusRoomProvider provider;
+  final RoomRequestProvider requestProvider;
+  final Stream<String?>? authenticatedUserIds;
 
   @override
   State<CampusRoomDiscoveryScreen> createState() =>
@@ -27,6 +34,7 @@ class CampusRoomDiscoveryScreen extends StatefulWidget {
 class _CampusRoomDiscoveryScreenState extends State<CampusRoomDiscoveryScreen> {
   late Future<RoomCatalog> _catalogFuture;
   final _searchController = TextEditingController();
+  StreamSubscription<String?>? _authSubscription;
 
   // Held in this State, which stays mounted beneath the details route, so
   // search and filters are still applied when the person navigates back.
@@ -36,11 +44,34 @@ class _CampusRoomDiscoveryScreenState extends State<CampusRoomDiscoveryScreen> {
   void initState() {
     super.initState();
     _catalogFuture = Future.sync(widget.provider.loadCatalog);
+    _listenForRequesterChanges();
+  }
+
+  @override
+  void didUpdateWidget(covariant CampusRoomDiscoveryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.authenticatedUserIds != widget.authenticatedUserIds ||
+        oldWidget.requestProvider != widget.requestProvider) {
+      _listenForRequesterChanges();
+    }
+  }
+
+  void _listenForRequesterChanges() {
+    unawaited(_authSubscription?.cancel());
+    _authSubscription = widget.authenticatedUserIds?.listen((userId) {
+      if (!mounted || userId?.trim() == widget.requestProvider.requesterId) {
+        return;
+      }
+      // Campus Rooms may be several routes deep. Clear that stack so no screen
+      // can keep showing data scoped to the previous authenticated user.
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    });
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    unawaited(_authSubscription?.cancel());
     super.dispose();
   }
 
@@ -86,6 +117,21 @@ class _CampusRoomDiscoveryScreenState extends State<CampusRoomDiscoveryScreen> {
           'Campus rooms',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
+        actions: [
+          IconButton(
+            key: const ValueKey('open-my-room-requests'),
+            tooltip: 'My requests',
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute<void>(
+                builder: (_) => MyRoomRequestsScreen(
+                  roomProvider: widget.provider,
+                  requestProvider: widget.requestProvider,
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.event_note_outlined),
+          ),
+        ],
       ),
       body: FutureBuilder<RoomCatalog>(
         future: _catalogFuture,
@@ -235,6 +281,7 @@ class _CampusRoomDiscoveryScreenState extends State<CampusRoomDiscoveryScreen> {
                       room: room,
                       availability: status,
                       isMockData: catalog.isMockData,
+                      requestProvider: widget.requestProvider,
                     ),
                   ),
                 ),

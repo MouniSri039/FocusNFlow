@@ -75,6 +75,7 @@ class SampleRoomRequestProvider implements RoomRequestProvider {
     var now = _clock().toUtc();
     draft.validateForCreation(now: now);
     final catalog = await roomProvider.loadCatalog();
+    _ensureOpen();
     if (!catalog.rooms.any((room) => room.id == draft.roomId)) {
       throw RoomRequestRoomNotFoundException(draft.roomId);
     }

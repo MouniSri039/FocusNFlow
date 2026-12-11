@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../models/campus_room.dart';
 import '../models/room_availability.dart';
+import '../models/room_request.dart';
+import '../providers/room_request_provider.dart';
+import 'create_room_request_screen.dart';
 import '../widgets/campus_room_card.dart';
 
 class CampusRoomDetailsScreen extends StatelessWidget {
@@ -11,11 +14,31 @@ class CampusRoomDetailsScreen extends StatelessWidget {
     required this.room,
     required this.availability,
     required this.isMockData,
+    required this.requestProvider,
   });
 
   final CampusRoom room;
   final RoomAvailabilityStatus? availability;
   final bool isMockData;
+  final RoomRequestProvider requestProvider;
+
+  Future<void> _requestRoom(BuildContext context) async {
+    final request = await Navigator.of(context).push<RoomRequest>(
+      MaterialPageRoute<RoomRequest>(
+        builder: (_) => CreateRoomRequestScreen(
+          room: room,
+          requestProvider: requestProvider,
+          isMockData: isMockData,
+        ),
+      ),
+    );
+    if (request == null || !context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Room request submitted successfully.')),
+      );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -97,10 +120,17 @@ class CampusRoomDetailsScreen extends StatelessWidget {
                           .toList(),
                     ),
                   ),
+                const SizedBox(height: 4),
+                FilledButton.icon(
+                  key: const ValueKey('request-this-room'),
+                  onPressed: () => _requestRoom(context),
+                  icon: const Icon(Icons.event_available_outlined),
+                  label: const Text('Request This Room'),
+                ),
+                const SizedBox(height: 16),
                 const SizedBox(height: 8),
                 const Text(
-                  'Room information and availability are shown for discovery. '
-                  'No reservation has been created.',
+                  'No reservation has been created. A request does not reserve the room or change its availability.',
                   style: TextStyle(color: Colors.black54, height: 1.4),
                 ),
               ],

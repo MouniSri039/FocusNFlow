@@ -7,6 +7,7 @@ import 'package:focus_n_flow/features/campus_rooms/models/room_availability.dart
 import 'package:focus_n_flow/features/campus_rooms/models/room_catalog.dart';
 import 'package:focus_n_flow/features/campus_rooms/providers/campus_room_provider.dart';
 import 'package:focus_n_flow/features/campus_rooms/providers/sample_campus_room_provider.dart';
+import 'package:focus_n_flow/features/campus_rooms/providers/sample_room_request_provider.dart';
 import 'package:focus_n_flow/features/campus_rooms/screens/campus_room_discovery_screen.dart';
 import 'package:focus_n_flow/features/campus_rooms/widgets/campus_room_card.dart';
 
@@ -591,6 +592,12 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    final roomProvider = const SampleCampusRoomProvider();
+    final requestProvider = SampleRoomRequestProvider(
+      roomProvider: roomProvider,
+      requesterId: 'large-text-test-user',
+    );
+    addTearDown(requestProvider.dispose);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -600,7 +607,10 @@ void main() {
               .copyWith(textScaler: const TextScaler.linear(1.5)),
           child: child!,
         ),
-        home: const CampusRoomDiscoveryScreen(),
+        home: CampusRoomDiscoveryScreen(
+          provider: roomProvider,
+          requestProvider: requestProvider,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -658,10 +668,25 @@ Future<void> _openScreen(
   await tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(useMaterial3: true),
-      home: CampusRoomDiscoveryScreen(provider: provider),
+      home: _screenWithRequestProvider(tester, provider),
     ),
   );
   if (settle) await tester.pumpAndSettle();
+}
+
+Widget _screenWithRequestProvider(
+  WidgetTester tester,
+  CampusRoomProvider provider,
+) {
+  final requestProvider = SampleRoomRequestProvider(
+    roomProvider: provider,
+    requesterId: 'campus-room-test-user',
+  );
+  addTearDown(requestProvider.dispose);
+  return CampusRoomDiscoveryScreen(
+    provider: provider,
+    requestProvider: requestProvider,
+  );
 }
 
 Future<void> _openFilters(WidgetTester tester) async {

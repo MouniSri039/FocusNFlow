@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:focus_n_flow/features/campus_rooms/models/room_catalog.dart';
 import 'package:focus_n_flow/features/campus_rooms/models/room_request.dart';
 import 'package:focus_n_flow/features/campus_rooms/models/room_request_draft.dart';
+import 'package:focus_n_flow/features/campus_rooms/providers/campus_room_provider.dart';
 import 'package:focus_n_flow/features/campus_rooms/providers/room_request_provider.dart';
 import 'package:focus_n_flow/features/campus_rooms/providers/sample_campus_room_provider.dart';
 import 'package:focus_n_flow/features/campus_rooms/providers/sample_room_request_provider.dart';
@@ -189,6 +191,26 @@ void main() {
     expect(() => provider.watchRequests(), throwsStateError);
   });
 
+  test(
+    'disposal during room lookup prevents a late request creation',
+    () async {
+      final pendingCatalog = Completer<RoomCatalog>();
+      final provider = SampleRoomRequestProvider(
+        roomProvider: _DeferredCatalogProvider(pendingCatalog.future),
+        requesterId: 'requester-a',
+        clock: () => now,
+      );
+      final create = provider.createRequest(_draft());
+
+      await provider.dispose();
+      pendingCatalog.complete(
+        await const SampleCampusRoomProvider().loadCatalog(),
+      );
+
+      await expectLater(create, throwsStateError);
+    },
+  );
+
   test('rejects blank requester identity and duplicate seeded IDs', () {
     expect(
       () => SampleRoomRequestProvider(
@@ -247,4 +269,13 @@ RoomRequestDraft _draft({
     startsAt: start,
     endsAt: endsAt ?? start.add(const Duration(hours: 1)),
   );
+}
+
+class _DeferredCatalogProvider implements CampusRoomProvider {
+  const _DeferredCatalogProvider(this.catalogFuture);
+
+  final Future<RoomCatalog> catalogFuture;
+
+  @override
+  Future<RoomCatalog> loadCatalog() => catalogFuture;
 }
