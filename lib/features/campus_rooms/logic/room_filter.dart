@@ -15,15 +15,20 @@ class RoomFilters {
     this.availability,
     String? searchQuery,
     this.capacitySort,
+    this.roomType,
+    Iterable<String> requiredAmenities = const [],
   }) : building = _normalizeBuilding(building),
        minimumCapacity = _validateMinimumCapacity(minimumCapacity),
-       searchQuery = _normalizeSearchQuery(searchQuery);
+       searchQuery = _normalizeSearchQuery(searchQuery),
+       requiredAmenities = _normalizeAmenities(requiredAmenities);
 
   final String? building;
   final int? minimumCapacity;
   final RoomAvailabilityStatus? availability;
   final String? searchQuery;
   final RoomCapacitySort? capacitySort;
+  final CampusRoomType? roomType;
+  final Set<String> requiredAmenities;
 
   static String? _normalizeBuilding(String? value) {
     if (value == null) return null;
@@ -48,6 +53,23 @@ class RoomFilters {
     final trimmed = value?.trim();
     return trimmed == null || trimmed.isEmpty ? null : trimmed.toLowerCase();
   }
+
+  static Set<String> _normalizeAmenities(Iterable<String> values) {
+    final normalized = <String>{};
+    final seen = <String>{};
+    for (final value in values) {
+      final trimmed = value.trim();
+      if (trimmed.isEmpty) {
+        throw ArgumentError.value(
+          value,
+          'requiredAmenities',
+          'Amenities must not be empty.',
+        );
+      }
+      if (seen.add(trimmed.toLowerCase())) normalized.add(trimmed);
+    }
+    return Set.unmodifiable(normalized);
+  }
 }
 
 /// Filters and optionally sorts [rooms] without changing the input collection.
@@ -65,6 +87,10 @@ List<CampusRoom> filterRooms(
   final building = filters.building?.toLowerCase();
   final minimumCapacity = filters.minimumCapacity;
   final availability = filters.availability;
+  final roomType = filters.roomType;
+  final requiredAmenities = filters.requiredAmenities
+      .map((amenity) => amenity.toLowerCase())
+      .toSet();
 
   final matches = rooms.where((room) {
     if (building != null && room.building.toLowerCase() != building) {
@@ -72,6 +98,13 @@ List<CampusRoom> filterRooms(
     }
     if (minimumCapacity != null && room.capacity < minimumCapacity) {
       return false;
+    }
+    if (roomType != null && room.roomType != roomType) return false;
+    if (requiredAmenities.isNotEmpty) {
+      final roomAmenities = room.amenities
+          .map((amenity) => amenity.trim().toLowerCase())
+          .toSet();
+      if (!requiredAmenities.every(roomAmenities.contains)) return false;
     }
     if (availability != null && availabilityByRoomId[room.id] != availability) {
       return false;

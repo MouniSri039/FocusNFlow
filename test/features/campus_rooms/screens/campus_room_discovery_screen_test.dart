@@ -162,12 +162,19 @@ Future<void> _chooseDropdown(
   await tester.pumpAndSettle();
 }
 
-CampusRoom _room(String id, String name, String building, int capacity) {
+CampusRoom _room(
+  String id,
+  String name,
+  String building,
+  int capacity, {
+  CampusRoomType roomType = CampusRoomType.studyRoom,
+}) {
   return CampusRoom(
     id: id,
     name: name,
     building: building,
     capacity: capacity,
+    roomType: roomType,
     floor: 1,
     description: 'A sample room for testing.',
     amenities: const ['Whiteboard', 'Power outlets'],

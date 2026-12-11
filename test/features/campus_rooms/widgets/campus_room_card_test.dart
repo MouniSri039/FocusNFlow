@@ -15,6 +15,7 @@ void main() {
       building: 'University Library',
       floor: 2,
       capacity: 8,
+      roomType: CampusRoomType.studyRoom,
       amenities: const ['Whiteboard', 'Power outlets'],
     );
 
@@ -48,12 +49,14 @@ void main() {
       name: 'Seminar Room',
       building: 'Science Center',
       capacity: 16,
+      roomType: CampusRoomType.meetingRoom,
     );
     final unknownRoom = CampusRoom(
       id: 'room-03',
       name: 'Focus Booth',
       building: 'Science Center',
       capacity: 2,
+      roomType: CampusRoomType.studyRoom,
     );
 
     await tester.pumpWidget(
