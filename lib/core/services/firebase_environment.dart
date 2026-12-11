@@ -26,7 +26,9 @@ class FirebaseEnvironment {
       return;
     }
 
-    await Firebase.initializeApp(demoProjectId: 'demo-focusnflow');
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
 
     await FirebaseAuth.instance.useAuthEmulator(host, 9099);
 
