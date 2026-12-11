@@ -1,3 +1,5 @@
+import '../../materials/screens/materials_screen.dart';
+
 import 'package:flutter/material.dart';
 
 import '../models/student_profile.dart';
@@ -219,6 +221,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     radius: 38,
                     child: Icon(Icons.person_outline, size: 38),
                   ),
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const MaterialsScreen(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.folder_outlined),
+                    label: const Text('Study materials'),
+                  ),
+                  const SizedBox(height: 16),
                   _heading(
                     'Academic profile',
                     'Your information is private to your account.',
