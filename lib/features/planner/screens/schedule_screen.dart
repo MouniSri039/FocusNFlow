@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import '../../../core/services/analytics_service.dart';
 import '../logic/deadline_risk.dart';
 
 import 'package:flutter/material.dart';
@@ -65,6 +68,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       if (!mounted) return;
 
       setState(() {
+        unawaited(
+          AnalyticsService.logPlanGenerated(
+            feasible: personalized.feasible,
+            taskCount: tasks.length,
+            unscheduledCount: personalized.unscheduled.length,
+          ),
+        );
         _personalized = personalized;
         _personalizedRisk = DeadlineRisk.count(personalized, tasks, now);
         _baselineRisk = DeadlineRisk.count(baseline, tasks, now);
