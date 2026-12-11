@@ -5,31 +5,35 @@ import 'core/services/remote_config_service.dart';
 import 'core/services/crash_reporting_service.dart';
 import 'core/services/analytics_service.dart';
 
-import 'package:firebase_core/firebase_core.dart';
+import 'core/services/firebase_environment.dart';
+
 import 'package:flutter/material.dart';
 
-import 'firebase_options.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/auth_gate.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await FirebaseEnvironment.initialize();
 
-  try {
-    await CrashReportingService.initialize();
-  } catch (_) {
-    // Reporting setup must not prevent startup.
+  if (!FirebaseEnvironment.useEmulators) {
+    try {
+      await CrashReportingService.initialize();
+    } catch (_) {
+      // Reporting setup must not prevent startup.
+    }
+
+    await RemoteConfigService.initialize();
   }
-
-  await RemoteConfigService.initialize();
 
   runApp(const FocusNFlowApp());
 
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    unawaited(NotificationService.initialize());
-  });
+  if (!FirebaseEnvironment.useEmulators) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(NotificationService.initialize());
+    });
+  }
 }
 
 class FocusNFlowApp extends StatelessWidget {
@@ -40,10 +44,15 @@ class FocusNFlowApp extends StatelessWidget {
     return MaterialApp(
       navigatorKey: NotificationService.navigatorKey,
       scaffoldMessengerKey: NotificationService.messengerKey,
-      title: 'FocusNFlow',
+      title: FirebaseEnvironment.useEmulators
+          ? 'FocusNFlow (Local Demo)'
+          : 'FocusNFlow',
       debugShowCheckedModeBanner: false,
+      debugShowMaterialGrid: false,
       theme: AppTheme.light,
-      navigatorObservers: [AnalyticsService.observer],
+      navigatorObservers: [
+        if (!FirebaseEnvironment.useEmulators) AnalyticsService.observer,
+      ],
       builder: (context, child) {
         final message = RemoteConfigService.announcement;
 

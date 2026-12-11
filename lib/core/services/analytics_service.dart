@@ -1,3 +1,5 @@
+import 'firebase_environment.dart';
+
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:flutter/material.dart';
 
@@ -12,6 +14,7 @@ class AnalyticsService {
     required int taskCount,
     required int unscheduledCount,
   }) async {
+    if (FirebaseEnvironment.useEmulators) return;
     try {
       await instance.logEvent(
         name: 'study_plan_generated',
