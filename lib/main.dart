@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'core/services/notification_service.dart';
 import 'core/services/remote_config_service.dart';
 import 'core/services/crash_reporting_service.dart';
 import 'core/services/analytics_service.dart';
@@ -23,6 +26,10 @@ Future<void> main() async {
   await RemoteConfigService.initialize();
 
   runApp(const FocusNFlowApp());
+
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(NotificationService.initialize());
+  });
 }
 
 class FocusNFlowApp extends StatelessWidget {
@@ -31,6 +38,8 @@ class FocusNFlowApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: NotificationService.navigatorKey,
+      scaffoldMessengerKey: NotificationService.messengerKey,
       title: 'FocusNFlow',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
