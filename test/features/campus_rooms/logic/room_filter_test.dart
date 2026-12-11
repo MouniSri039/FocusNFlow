@@ -5,10 +5,38 @@ import 'package:focus_n_flow/features/campus_rooms/models/room_availability.dart
 
 void main() {
   final rooms = [
-    _room('a1', 'Quiet Room', 'Arts Hall', 8),
-    _room('s1', 'Seminar Room', 'Science Center', 20),
-    _room('a2', 'Project Lab', 'Arts Hall', 12),
-    _room('s2', 'Quiet Room', 'Science Center', 8),
+    _room(
+      'a1',
+      'Quiet Room',
+      'Arts Hall',
+      8,
+      roomType: CampusRoomType.studyRoom,
+      amenities: const ['Whiteboard', 'Power outlets'],
+    ),
+    _room(
+      's1',
+      'Seminar Room',
+      'Science Center',
+      20,
+      roomType: CampusRoomType.meetingRoom,
+      amenities: const ['Projector', 'Whiteboard'],
+    ),
+    _room(
+      'a2',
+      'Project Lab',
+      'Arts Hall',
+      12,
+      roomType: CampusRoomType.collaborationSpace,
+      amenities: const ['Movable tables', 'Whiteboard'],
+    ),
+    _room(
+      's2',
+      'Quiet Room',
+      'Science Center',
+      8,
+      roomType: CampusRoomType.computerLab,
+      amenities: const ['Computers', 'Power outlets'],
+    ),
   ];
   final availability = {
     'a1': RoomAvailabilityStatus.available,
@@ -50,6 +78,85 @@ void main() {
       );
 
       expect(result.map((room) => room.id), ['s1', 'a2']);
+    });
+
+    test('filters every supported room type exactly', () {
+      for (final roomType in CampusRoomType.values) {
+        final result = filterRooms(
+          rooms,
+          filters: RoomFilters(roomType: roomType),
+        );
+
+        expect(result, hasLength(1));
+        expect(result.single.roomType, roomType);
+      }
+    });
+
+    test('a selected room type excludes every different type', () {
+      final result = filterRooms(
+        rooms,
+        filters: RoomFilters(roomType: CampusRoomType.computerLab),
+      );
+
+      expect(result.map((room) => room.id), ['s2']);
+      expect(
+        result.where((room) => room.roomType != CampusRoomType.computerLab),
+        isEmpty,
+      );
+    });
+
+    test('filters by one or all selected amenities', () {
+      final oneAmenity = filterRooms(
+        rooms,
+        filters: RoomFilters(requiredAmenities: const ['Computers']),
+      );
+      final multipleAmenities = filterRooms(
+        rooms,
+        filters: RoomFilters(
+          requiredAmenities: const ['Computers', 'Power outlets'],
+        ),
+      );
+
+      expect(oneAmenity.map((room) => room.id), ['s2']);
+      expect(multipleAmenities.map((room) => room.id), ['s2']);
+    });
+
+    test('matches amenity names case-insensitively', () {
+      final result = filterRooms(
+        rooms,
+        filters: RoomFilters(
+          requiredAmenities: const ['  cOmPuTeRs ', 'POWER OUTLETS'],
+        ),
+      );
+
+      expect(result.map((room) => room.id), ['s2']);
+    });
+
+    test('returns no rooms unless every selected amenity is present', () {
+      final result = filterRooms(
+        rooms,
+        filters: RoomFilters(
+          requiredAmenities: const ['Computers', 'Projector'],
+        ),
+      );
+
+      expect(result, isEmpty);
+    });
+
+    test('combines type, amenities, building, capacity, and availability', () {
+      final result = filterRooms(
+        rooms,
+        filters: RoomFilters(
+          roomType: CampusRoomType.computerLab,
+          requiredAmenities: const ['computers', 'Power outlets'],
+          building: 'Science Center',
+          minimumCapacity: 8,
+          availability: RoomAvailabilityStatus.available,
+        ),
+        availabilityByRoomId: availability,
+      );
+
+      expect(result.map((room) => room.id), ['s2']);
     });
 
     test('combines building, capacity and availability filters', () {
@@ -118,13 +225,22 @@ void main() {
 
     test('does not mutate the input collection', () {
       final input = List<CampusRoom>.of(rooms);
-
-      filterRooms(
-        input,
-        filters: RoomFilters(capacitySort: RoomCapacitySort.ascending),
+      final selectedAmenities = ['Computers', 'Power outlets'];
+      final filters = RoomFilters(
+        requiredAmenities: selectedAmenities,
+        capacitySort: RoomCapacitySort.ascending,
       );
 
+      selectedAmenities.add('Whiteboard');
+      final result = filterRooms(input, filters: filters);
+      result.clear();
+
       expect(input.map((room) => room.id), ['a1', 's1', 'a2', 's2']);
+      expect(filters.requiredAmenities, {'Computers', 'Power outlets'});
+      expect(
+        () => filters.requiredAmenities.add('Whiteboard'),
+        throwsUnsupportedError,
+      );
     });
   });
 
@@ -150,9 +266,44 @@ void main() {
 
       expect(result.map((room) => room.id), rooms.map((room) => room.id));
     });
+
+    test('default filters match all rooms in original order', () {
+      final filters = RoomFilters();
+      final result = filterRooms(rooms, filters: filters);
+
+      expect(filters.building, isNull);
+      expect(filters.minimumCapacity, isNull);
+      expect(filters.availability, isNull);
+      expect(filters.searchQuery, isNull);
+      expect(filters.capacitySort, isNull);
+      expect(filters.roomType, isNull);
+      expect(filters.requiredAmenities, isEmpty);
+      expect(result.map((room) => room.id), rooms.map((room) => room.id));
+    });
+
+    test('rejects blank required amenity filters', () {
+      expect(
+        () => RoomFilters(requiredAmenities: const ['Whiteboard', ' ']),
+        throwsArgumentError,
+      );
+    });
   });
 }
 
-CampusRoom _room(String id, String name, String building, int capacity) {
-  return CampusRoom(id: id, name: name, building: building, capacity: capacity);
+CampusRoom _room(
+  String id,
+  String name,
+  String building,
+  int capacity, {
+  CampusRoomType roomType = CampusRoomType.studyRoom,
+  Iterable<String> amenities = const [],
+}) {
+  return CampusRoom(
+    id: id,
+    name: name,
+    building: building,
+    capacity: capacity,
+    roomType: roomType,
+    amenities: amenities,
+  );
 }

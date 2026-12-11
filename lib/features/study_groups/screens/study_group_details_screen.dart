@@ -1,30 +1,219 @@
 import 'package:flutter/material.dart';
 
+import '../../group_chat/providers/group_chat_provider.dart';
+import '../../group_chat/screens/group_chat_screen.dart';
+import '../../study_sessions/providers/study_session_provider.dart';
+import '../../study_sessions/screens/study_session_list_screen.dart';
 import '../models/study_group.dart';
 import '../models/study_group_meeting_schedule.dart';
 import '../providers/study_group_provider.dart';
 
-/// Shows the immutable group snapshot selected from the discovery results.
-///
-/// The provider is passed through for future detail actions. This screen does
-/// not perform membership mutations; joining is explicitly marked as upcoming.
-class StudyGroupDetailsScreen extends StatelessWidget {
+/// Shows a group snapshot and lets the signed-in user manage membership.
+class StudyGroupDetailsScreen extends StatefulWidget {
   const StudyGroupDetailsScreen({
     super.key,
     required this.group,
     required this.provider,
+    required this.chatProvider,
+    required this.sessionProvider,
+    required this.currentUserId,
+    this.onMembershipChanged,
   });
 
   final StudyGroup group;
   final StudyGroupProvider provider;
+  final GroupChatProvider chatProvider;
+  final StudySessionProvider sessionProvider;
+  final String currentUserId;
+  final VoidCallback? onMembershipChanged;
 
-  static const _academicBlue = Color(0xFF1D4E78);
-  static const _paleBlue = Color(0xFFEAF2F9);
+  static const academicBlue = Color(0xFF1D4E78);
+  static const paleBlue = Color(0xFFEAF2F9);
+
+  @override
+  State<StudyGroupDetailsScreen> createState() =>
+      _StudyGroupDetailsScreenState();
+}
+
+class _StudyGroupDetailsScreenState extends State<StudyGroupDetailsScreen> {
+  late StudyGroup _group;
+  bool _isSaving = false;
+  bool _isCheckingChatAccess = false;
+  bool _isCheckingSessionAccess = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _group = widget.group;
+  }
+
+  bool get _isCreator => _group.creatorId == widget.currentUserId;
+  bool get _isMember => _group.memberIds.contains(widget.currentUserId);
+  bool get _isFull => _group.memberCount >= _group.maxMembers;
+
+  Future<void> _changeMembership() async {
+    if (_isSaving || _isCreator || (!_isMember && _isFull)) return;
+
+    final wasMember = _isMember;
+    setState(() => _isSaving = true);
+    try {
+      final updatedGroup = wasMember
+          ? await widget.provider.leaveGroup(
+              _group.id,
+              userId: widget.currentUserId,
+            )
+          : await widget.provider.joinGroup(
+              _group.id,
+              userId: widget.currentUserId,
+            );
+      if (!mounted) return;
+
+      setState(() {
+        _group = updatedGroup;
+        _isSaving = false;
+      });
+      widget.onMembershipChanged?.call();
+      _showFeedback(
+        wasMember
+            ? 'You left "${updatedGroup.name}".'
+            : 'You joined "${updatedGroup.name}".',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      _showFeedback(_errorMessage(error, wasMember: wasMember), isError: true);
+    }
+  }
+
+  String _errorMessage(Object error, {required bool wasMember}) {
+    if (error is StudyGroupNotFoundException) {
+      return 'This study group could not be found. Refresh and try again.';
+    }
+    if (error is StudyGroupFullException) {
+      return 'This study group is full.';
+    }
+    if (error is StudyGroupNotMemberException) {
+      return 'You are no longer a member of this study group.';
+    }
+    if (error is StudyGroupCreatorCannotLeaveException) {
+      return 'The group creator cannot leave this study group.';
+    }
+    return wasMember
+        ? 'Could not leave the study group. Please try again.'
+        : 'Could not join the study group. Please try again.';
+  }
+
+  Future<void> _openGroupChat() async {
+    if (_isCheckingChatAccess || _isSaving || !_isMember) return;
+    setState(() => _isCheckingChatAccess = true);
+    try {
+      final latestGroup = await widget.provider.getGroupById(_group.id);
+      if (!mounted) return;
+      setState(() {
+        _isCheckingChatAccess = false;
+        if (latestGroup != null) _group = latestGroup;
+      });
+
+      if (latestGroup == null) {
+        _showFeedback(
+          'This study group is no longer available.',
+          isError: true,
+        );
+        return;
+      }
+      if (!latestGroup.memberIds.contains(widget.currentUserId)) {
+        _showFeedback(
+          'You are no longer a member of this study group.',
+          isError: true,
+        );
+        return;
+      }
+
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => GroupChatScreen(
+            group: latestGroup,
+            currentUserId: widget.currentUserId,
+            provider: widget.chatProvider,
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isCheckingChatAccess = false);
+      _showFeedback(
+        'Could not verify group membership. Please try again.',
+        isError: true,
+      );
+    }
+  }
+
+  Future<void> _openStudySessions() async {
+    if (_isCheckingSessionAccess || _isSaving || !_isMember) return;
+    setState(() => _isCheckingSessionAccess = true);
+    try {
+      final latestGroup = await widget.provider.getGroupById(_group.id);
+      if (!mounted) return;
+      setState(() {
+        _isCheckingSessionAccess = false;
+        if (latestGroup != null) _group = latestGroup;
+      });
+
+      if (latestGroup == null) {
+        _showFeedback(
+          'This study group is no longer available.',
+          isError: true,
+        );
+        return;
+      }
+      if (!latestGroup.memberIds.contains(widget.currentUserId)) {
+        _showFeedback(
+          'You are no longer a member of this study group.',
+          isError: true,
+        );
+        return;
+      }
+
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => StudySessionListScreen(
+            group: latestGroup,
+            currentUserId: widget.currentUserId,
+            provider: widget.sessionProvider,
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isCheckingSessionAccess = false);
+      _showFeedback(
+        'Could not verify group membership. Please try again.',
+        isError: true,
+      );
+    }
+  }
+
+  void _showFeedback(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final availableSeats = group.maxMembers - group.memberCount;
+    final availableSeats = _group.maxMembers - _group.memberCount;
+    final buttonLabel = _isCreator
+        ? 'Creator'
+        : _isMember
+        ? 'Leave Group'
+        : 'Join Group';
+    final buttonEnabled = !_isSaving && !_isCreator && (_isMember || !_isFull);
 
     return Scaffold(
       appBar: AppBar(
@@ -43,7 +232,7 @@ class StudyGroupDetailsScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: _paleBlue,
+                color: StudyGroupDetailsScreen.paleBlue,
                 borderRadius: BorderRadius.circular(24),
               ),
               child: Column(
@@ -59,16 +248,16 @@ class StudyGroupDetailsScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(18),
                     ),
                     child: Text(
-                      group.subject,
+                      _group.subject,
                       style: const TextStyle(
-                        color: _academicBlue,
+                        color: StudyGroupDetailsScreen.academicBlue,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    group.name,
+                    _group.name,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       color: const Color(0xFF18344C),
                       fontWeight: FontWeight.w800,
@@ -76,9 +265,9 @@ class StudyGroupDetailsScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    group.description.isEmpty
+                    _group.description.isEmpty
                         ? 'No description has been provided.'
-                        : group.description,
+                        : _group.description,
                     style: Theme.of(context).textTheme.bodyLarge
                         ?.copyWith(color: const Color(0xFF405568), height: 1.5),
                   ),
@@ -90,14 +279,16 @@ class StudyGroupDetailsScreen extends StatelessWidget {
               title: 'Membership',
               icon: Icons.groups_outlined,
               children: [
-                _DetailRow(label: 'Created by', value: group.creatorId),
+                _DetailRow(label: 'Created by', value: _group.creatorId),
                 _DetailRow(
                   label: 'Members',
-                  value: '${group.memberCount} of ${group.maxMembers}',
+                  value: '${_group.memberCount} of ${_group.maxMembers}',
+                  key: const ValueKey('study-group-detail-member-count'),
                 ),
                 _DetailRow(
                   label: 'Available seats',
                   value: '$availableSeats',
+                  key: const ValueKey('study-group-detail-available-seats'),
                   valueColor: availableSeats == 0 ? colorScheme.error : null,
                 ),
               ],
@@ -109,26 +300,79 @@ class StudyGroupDetailsScreen extends StatelessWidget {
               children: [
                 _DetailRow(
                   label: 'Location',
-                  value: group.meetingLocation?.label ?? 'Not provided',
+                  value: _group.meetingLocation?.label ?? 'Not provided',
                   key: const ValueKey('study-group-detail-location'),
                 ),
-                _ScheduleRow(schedule: group.meetingSchedule),
+                _ScheduleRow(schedule: _group.meetingSchedule),
               ],
             ),
             const SizedBox(height: 20),
+            if (_isMember) ...[
+              OutlinedButton.icon(
+                key: const ValueKey('study-group-open-sessions'),
+                onPressed: _isSaving || _isCheckingSessionAccess
+                    ? null
+                    : _openStudySessions,
+                icon: _isCheckingSessionAccess
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.event_note_outlined),
+                label: Text(
+                  _isCheckingSessionAccess
+                      ? 'Checking access…'
+                      : 'Study Sessions',
+                ),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                key: const ValueKey('study-group-open-chat'),
+                onPressed: _isSaving || _isCheckingChatAccess
+                    ? null
+                    : _openGroupChat,
+                icon: _isCheckingChatAccess
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.chat_bubble_outline_rounded),
+                label: Text(
+                  _isCheckingChatAccess
+                      ? 'Checking access…'
+                      : 'Open Group Chat',
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             FilledButton.icon(
-              key: const ValueKey('study-group-join-coming-soon'),
-              onPressed: null,
-              icon: const Icon(Icons.group_add_outlined),
-              label: const Text('Join group · Coming soon'),
+              key: const ValueKey('study-group-membership-action'),
+              onPressed: buttonEnabled ? _changeMembership : null,
+              icon: _isSaving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      _isMember || _isCreator
+                          ? Icons.group_outlined
+                          : Icons.group_add_outlined,
+                    ),
+              label: Text(_isSaving ? 'Updating membership…' : buttonLabel),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'Membership changes are not available yet.',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: const Color(0xFF626274)),
-            ),
+            if (!_isCreator && !_isMember && _isFull) ...[
+              const SizedBox(height: 8),
+              Text(
+                'This group is full.',
+                key: const ValueKey('study-group-full-message'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: colorScheme.error),
+              ),
+            ],
           ],
         ),
       ),
@@ -164,7 +408,7 @@ class _DetailsSection extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(icon, color: StudyGroupDetailsScreen._academicBlue),
+                Icon(icon, color: StudyGroupDetailsScreen.academicBlue),
                 const SizedBox(width: 9),
                 Text(
                   title,
@@ -250,7 +494,7 @@ class _ScheduleRow extends StatelessWidget {
 
     return _DetailRow(
       label: 'Schedule',
-      value: '$date · $startTime – $endTime',
+      value: '$date \u00B7 $startTime – $endTime',
       key: const ValueKey('study-group-detail-schedule'),
     );
   }
