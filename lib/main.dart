@@ -1,3 +1,4 @@
+import 'core/services/crash_reporting_service.dart';
 import 'core/services/analytics_service.dart';
 
 import 'package:firebase_core/firebase_core.dart';
@@ -11,6 +12,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  try {
+    await CrashReportingService.initialize();
+  } catch (_) {
+    // Reporting setup must not prevent startup.
+  }
 
   runApp(const FocusNFlowApp());
 }
