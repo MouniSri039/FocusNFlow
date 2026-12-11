@@ -1,0 +1,360 @@
+00:00 +0: loading test/core/services/notification_service_test.dart
+00:00 +0: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +1: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +2: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +3: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +4: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +5: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +6: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +7: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +8: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +9: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +10: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +11: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +12: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +13: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +14: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +15: test/features/group_chat/widgets/chat_message_bubble_test.dart: aligns and labels current and other member messages
+00:00 +16: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +17: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +18: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +19: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +20: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +21: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +22: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +23: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +24: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +25: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +26: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +27: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +28: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +29: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +30: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +31: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +32: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +33: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +34: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +35: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +36: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +37: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +38: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +39: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +40: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +41: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +42: test/features/group_chat/screens/group_chat_screen_test.dart: shows loading, empty and demonstration states
+00:00 +43: test/features/campus_rooms/logic/room_filter_selection_test.dart: collectRoomFacilities returns distinct names sorted case-insensitively
+00:00 +44: test/features/campus_rooms/logic/room_filter_selection_test.dart: collectRoomFacilities returns distinct names sorted case-insensitively
+00:00 +45: test/features/group_chat/screens/group_chat_screen_test.dart: renders populated messages in chronological order
+00:00 +46: test/features/group_chat/screens/group_chat_screen_test.dart: renders populated messages in chronological order
+00:00 +47: test/features/group_chat/screens/group_chat_screen_test.dart: renders populated messages in chronological order
+00:00 +48: test/features/group_chat/screens/group_chat_screen_test.dart: renders populated messages in chronological order
+00:00 +49: test/features/group_chat/screens/group_chat_screen_test.dart: renders populated messages in chronological order
+00:00 +50: test/features/group_chat/screens/group_chat_screen_test.dart: renders populated messages in chronological order
+00:00 +51: test/features/group_chat/screens/group_chat_screen_test.dart: renders populated messages in chronological order
+00:00 +52: test/features/group_chat/screens/group_chat_screen_test.dart: renders populated messages in chronological order
+00:00 +53: test/features/group_chat/screens/group_chat_screen_test.dart: renders populated messages in chronological order
+00:00 +54: test/features/campus_rooms/providers/sample_room_request_provider_test.dart: creates requests, streams updates, and keeps sorted immutable data
+00:00 +55: test/features/group_chat/screens/group_chat_screen_test.dart: sends a message and renders the provider stream update
+00:00 +56: test/features/group_chat/screens/group_chat_screen_test.dart: sends a message and renders the provider stream update
+00:00 +57: test/features/group_chat/screens/group_chat_screen_test.dart: sends a message and renders the provider stream update
+00:00 +58: test/features/group_chat/screens/group_chat_screen_test.dart: sends a message and renders the provider stream update
+00:00 +59: test/features/group_chat/screens/group_chat_screen_test.dart: sends a message and renders the provider stream update
+00:00 +60: test/features/group_chat/screens/group_chat_screen_test.dart: sends a message and renders the provider stream update
+00:00 +61: test/features/group_chat/screens/group_chat_screen_test.dart: sends a message and renders the provider stream update
+00:00 +62: test/features/group_chat/screens/group_chat_screen_test.dart: sends a message and renders the provider stream update
+00:00 +63: test/features/group_chat/screens/group_chat_screen_test.dart: sends a message and renders the provider stream update
+00:00 +64: test/features/group_chat/screens/group_chat_screen_test.dart: sends a message and renders the provider stream update
+00:00 +65: test/features/group_chat/screens/group_chat_screen_test.dart: prevents blank messages without calling the provider
+00:00 +66: test/features/group_chat/screens/group_chat_screen_test.dart: shows send failure and retains the draft
+00:00 +67: test/features/group_chat/screens/group_chat_screen_test.dart: prevents duplicate sends while one is pending
+00:00 +68: test/features/group_chat/screens/group_chat_screen_test.dart: shows a clear unauthorized state and hides the composer
+00:00 +69: test/features/group_chat/screens/group_chat_screen_test.dart: shows a clear unauthorized state and hides the composer
+00:00 +70: test/features/group_chat/screens/group_chat_screen_test.dart: shows a clear unauthorized state and hides the composer
+00:00 +71: test/features/group_chat/screens/group_chat_screen_test.dart: shows a clear unauthorized state and hides the composer
+00:00 +72: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:00 +73: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:00 +74: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:00 +75: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:00 +76: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:00 +77: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:00 +78: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:00 +79: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:00 +80: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:00 +81: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:00 +82: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:00 +83: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:00 +84: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:00 +85: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:00 +86: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:00 +87: test/features/campus_rooms/screens/create_room_request_screen_test.dart: details opens the request form for the selected room and provider
+00:01 +88: test/features/campus_rooms/screens/create_room_request_screen_test.dart: submits a valid request and returns the created request
+00:01 +89: test/features/campus_rooms/screens/create_room_request_screen_test.dart: uses the selected local calendar date and native picker values
+00:01 +90: test/features/campus_rooms/screens/create_room_request_screen_test.dart: requires a nonblank purpose before provider submission
+00:01 +91: test/features/campus_rooms/screens/create_room_request_screen_test.dart: rejects a selected date after it has become past
+00:01 +92: test/features/campus_rooms/screens/create_room_request_screen_test.dart: rejects an end time equal to the start time
+00:01 +93: test/features/campus_rooms/screens/create_room_request_screen_test.dart: rejects a request that crosses local midnight
+00:02 +94: test/features/campus_rooms/screens/create_room_request_screen_test.dart: rejects a nonexistent local time at a daylight-saving gap
+00:02 +95: test/features/campus_rooms/widgets/campus_room_card_test.dart: shows room facts, amenities, availability, and handles tap
+00:02 +96: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters searches room names and building names
+00:02 +97: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters searches room names and building names
+00:02 +98: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters searches room names and building names
+00:02 +99: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters searches room names and building names
+00:02 +100: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters searches room names and building names
+00:02 +101: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters searches room names and building names
+00:02 +102: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters searches room names and building names
+00:02 +103: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters searches room names and building names
+00:02 +104: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters searches room names and building names
+00:02 +105: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters searches room names and building names
+00:02 +106: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters searches room names and building names
+00:02 +107: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters searches room names and building names
+00:02 +108: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters searches room names and building names
+00:02 +109: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters searches room names and building names
+00:03 +110: test/features/campus_rooms/screens/room_request_navigation_test.dart: auth identity change closes the old requester-scoped route stack
+00:03 +111: test/features/campus_rooms/screens/room_request_navigation_test.dart: auth identity change closes the old requester-scoped route stack
+00:03 +112: test/features/campus_rooms/screens/room_request_navigation_test.dart: auth identity change closes the old requester-scoped route stack
+00:03 +113: test/features/campus_rooms/screens/room_request_navigation_test.dart: auth identity change closes the old requester-scoped route stack
+00:03 +114: test/features/campus_rooms/screens/room_request_navigation_test.dart: auth identity change closes the old requester-scoped route stack
+00:03 +115: test/features/campus_rooms/screens/room_request_navigation_test.dart: auth identity change closes the old requester-scoped route stack
+00:03 +116: test/features/campus_rooms/screens/room_request_navigation_test.dart: auth identity change closes the old requester-scoped route stack
+00:03 +117: test/features/campus_rooms/screens/room_request_navigation_test.dart: auth identity change closes the old requester-scoped route stack
+00:03 +118: test/features/campus_rooms/screens/room_request_navigation_test.dart: auth identity change closes the old requester-scoped route stack
+00:03 +119: test/features/campus_rooms/screens/room_request_navigation_test.dart: auth identity change closes the old requester-scoped route stack
+00:03 +120: test/features/campus_rooms/screens/room_request_navigation_test.dart: auth identity change closes the old requester-scoped route stack
+00:03 +121: test/features/campus_rooms/screens/room_request_navigation_test.dart: auth identity change closes the old requester-scoped route stack
+00:03 +122: test/features/campus_rooms/screens/room_request_navigation_test.dart: auth identity change closes the old requester-scoped route stack
+00:03 +123: test/features/campus_rooms/screens/room_request_navigation_test.dart: auth identity change closes the old requester-scoped route stack
+00:03 +124: test/features/campus_rooms/screens/room_request_navigation_test.dart: auth identity change closes the old requester-scoped route stack
+00:03 +125: test/features/campus_rooms/screens/my_room_requests_screen_test.dart: asks before cancellation and updates to cancelled status
+00:03 +126: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters building filter limits results to the selected building
+00:03 +127: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters building filter limits results to the selected building
+00:03 +128: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters building filter limits results to the selected building
+00:03 +129: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters building filter limits results to the selected building
+00:03 +130: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters building filter limits results to the selected building
+00:03 +131: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +131: test/features/planner/schedule_optimizer_test.dart: S1: feasible weekly schedule
+EVAL | S1 Feasible week | Personalized constraint-aware heuristic | feasible=true | unscheduled=0 | conflicts=0 | minutes=390 | imbalance=50 | deadline_risk=0 | runtime_us=3372
+EVAL | S1 Feasible week | Deadline-first baseline | feasible=true | unscheduled=0 | conflicts=0 | minutes=390 | imbalance=390 | deadline_risk=0 | runtime_us=176
+00:03 +132: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +132: test/features/planner/schedule_optimizer_test.dart: S2: insufficient time and competing deadlines
+EVAL | S2 Competing deadlines | Personalized constraint-aware heuristic | feasible=false | unscheduled=2 | conflicts=0 | minutes=0 | imbalance=0 | deadline_risk=2 | runtime_us=708
+EVAL | S2 Competing deadlines | Deadline-first baseline | feasible=false | unscheduled=2 | conflicts=0 | minutes=0 | imbalance=0 | deadline_risk=2 | runtime_us=58
+00:03 +133: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +133: test/features/planner/schedule_optimizer_test.dart: S3: prerequisite ordering
+EVAL | S3 Prerequisites | Personalized constraint-aware heuristic | feasible=true | unscheduled=0 | conflicts=0 | minutes=120 | imbalance=60 | deadline_risk=0 | runtime_us=186
+EVAL | S3 Prerequisites | Deadline-first baseline | feasible=true | unscheduled=0 | conflicts=0 | minutes=120 | imbalance=120 | deadline_risk=0 | runtime_us=115
+00:03 +134: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +134: test/features/planner/schedule_optimizer_test.dart: S4: no available scheduling window
+EVAL | S4 No availability | Personalized constraint-aware heuristic | feasible=false | unscheduled=1 | conflicts=1 | minutes=0 | imbalance=0 | deadline_risk=1 | runtime_us=167
+EVAL | S4 No availability | Deadline-first baseline | feasible=false | unscheduled=1 | conflicts=1 | minutes=0 | imbalance=0 | deadline_risk=1 | runtime_us=17
+00:03 +135: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +135: test/features/planner/schedule_optimizer_test.dart: S5: missing duration estimate
+EVAL | S5 Missing duration | Personalized constraint-aware heuristic | feasible=false | unscheduled=1 | conflicts=0 | minutes=0 | imbalance=0 | deadline_risk=1 | runtime_us=68
+EVAL | S5 Missing duration | Deadline-first baseline | feasible=false | unscheduled=1 | conflicts=0 | minutes=0 | imbalance=0 | deadline_risk=1 | runtime_us=20
+00:03 +136: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +136: test/features/planner/schedule_optimizer_test.dart: S6: overlapping fixed commitments
+EVAL | S6 Overlapping commitments | Personalized constraint-aware heuristic | feasible=false | unscheduled=0 | conflicts=1 | minutes=60 | imbalance=50 | deadline_risk=0 | runtime_us=243
+EVAL | S6 Overlapping commitments | Deadline-first baseline | feasible=false | unscheduled=0 | conflicts=1 | minutes=60 | imbalance=60 | deadline_risk=0 | runtime_us=43
+00:03 +137: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +137: test/features/planner/schedule_optimizer_test.dart: S7: sudden availability reduction
+EVAL | S7 Reduced availability | Personalized constraint-aware heuristic | feasible=false | unscheduled=2 | conflicts=0 | minutes=0 | imbalance=0 | deadline_risk=2 | runtime_us=254
+EVAL | S7 Reduced availability | Deadline-first baseline | feasible=false | unscheduled=2 | conflicts=0 | minutes=0 | imbalance=0 | deadline_risk=2 | runtime_us=21
+00:03 +138: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +139: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +140: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +141: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +142: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +142: test/features/planner/schedule_optimizer_test.dart: Personalized workload balancing comparison
+EVAL | Workload comparison | Personalized constraint-aware heuristic | feasible=true | unscheduled=0 | conflicts=0 | minutes=540 | imbalance=70 | deadline_risk=0 | runtime_us=1524
+EVAL | Workload comparison | Deadline-first baseline | feasible=true | unscheduled=0 | conflicts=0 | minutes=540 | imbalance=480 | deadline_risk=0 | runtime_us=417
+00:03 +143: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +144: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +145: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +146: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +147: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +148: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +149: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +150: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +151: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +152: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +153: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +154: test/features/campus_rooms/screens/room_request_navigation_test.dart: Dashboard binds the authenticated UID and shares room/request providers through the flow
+00:03 +155: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters combines capacity and availability filters
+00:03 +156: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters combines capacity and availability filters
+00:03 +157: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters combines capacity and availability filters
+00:03 +158: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters combines capacity and availability filters
+00:03 +159: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters combines capacity and availability filters
+00:03 +160: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters room type filter limits results to that type
+00:03 +161: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters room type filter limits results to that type
+00:03 +162: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters room type filter limits results to that type
+00:03 +163: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters room type filter limits results to that type
+00:03 +164: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters room type filter limits results to that type
+00:03 +165: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters multiple required facilities must all be present
+00:03 +166: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters multiple required facilities must all be present
+00:03 +167: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters multiple required facilities must all be present
+00:03 +168: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters multiple required facilities must all be present
+00:04 +169: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters multiple required facilities must all be present
+00:04 +170: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters multiple required facilities must all be present
+00:04 +171: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters multiple required facilities must all be present
+00:04 +172: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters multiple required facilities must all be present
+00:04 +173: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters multiple required facilities must all be present
+00:04 +174: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters multiple required facilities must all be present
+00:04 +175: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: search and basic filters multiple required facilities must all be present
+00:04 +176: test/features/study_sessions/screens/study_session_details_screen_test.dart: renders details with local date and time
+00:04 +177: test/features/study_sessions/screens/study_session_details_screen_test.dart: renders details with local date and time
+00:04 +178: test/features/study_sessions/screens/study_session_details_screen_test.dart: renders details with local date and time
+00:04 +179: test/features/study_sessions/screens/study_session_details_screen_test.dart: renders details with local date and time
+00:04 +180: test/features/study_sessions/screens/study_session_list_screen_test.dart: shows loading and empty states with sample disclaimer
+00:04 +181: test/features/study_sessions/screens/study_session_list_screen_test.dart: shows loading and empty states with sample disclaimer
+00:04 +182: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +183: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +184: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +185: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +186: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +187: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +188: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +189: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +190: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +191: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +192: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +193: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +194: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +195: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +196: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +197: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:04 +198: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:05 +199: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:05 +200: test/features/study_sessions/screens/create_study_session_screen_test.dart: validates required text and complete schedule
+00:05 +201: test/features/study_sessions/screens/study_session_details_screen_test.dart: editing returns updated session and refreshes details
+00:05 +202: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: active filter count, summary and reset Reset filters clears search, filters, chips and sort
+00:05 +203: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +204: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +205: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +206: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +207: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +208: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +209: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +210: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +211: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +212: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +213: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +214: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +215: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +216: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +217: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +218: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +219: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +220: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +221: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +222: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +223: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +224: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +225: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +226: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +227: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +228: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +229: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +230: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +231: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +232: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +233: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +234: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +235: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +236: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +237: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +238: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +239: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +240: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +241: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +242: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +243: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +244: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +245: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +246: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +247: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +248: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +249: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +250: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +251: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +252: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +253: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +254: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +255: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +256: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +257: test/features/study_sessions/screens/create_study_session_screen_test.dart: submits a trimmed draft with local picker values
+00:05 +258: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: filter sheet sheet reset clears the draft and applies on confirm
+00:05 +259: test/features/study_sessions/screens/create_study_session_screen_test.dart: rejects equal start and end times
+00:05 +260: test/features/study_sessions/screens/create_study_session_screen_test.dart: rejects equal start and end times
+00:05 +261: test/features/study_sessions/screens/create_study_session_screen_test.dart: rejects equal start and end times
+00:05 +262: test/features/study_sessions/screens/create_study_session_screen_test.dart: rejects equal start and end times
+00:05 +263: test/features/study_sessions/screens/create_study_session_screen_test.dart: rejects equal start and end times
+00:05 +264: test/features/study_sessions/screens/create_study_session_screen_test.dart: rejects equal start and end times
+00:05 +265: test/features/study_sessions/screens/create_study_session_screen_test.dart: rejects equal start and end times
+00:06 +266: test/features/study_sessions/screens/create_study_session_screen_test.dart: rejects equal start and end times
+00:06 +267: test/features/study_sessions/screens/create_study_session_screen_test.dart: rejects equal start and end times
+00:06 +268: test/features/study_sessions/screens/create_study_session_screen_test.dart: rejects equal start and end times
+00:06 +269: test/features/study_sessions/screens/create_study_session_screen_test.dart: rejects equal start and end times
+00:06 +270: test/features/study_sessions/screens/create_study_session_screen_test.dart: rejects equal start and end times
+00:06 +271: test/features/campus_rooms/screens/campus_room_discovery_screen_test.dart: navigation keeps search, filters and sort after returning from details
+00:06 +272: test/features/study_groups/screens/study_group_discovery_screen_test.dart: searches group name, subject, and description
+00:06 +273: test/features/study_groups/screens/study_group_discovery_screen_test.dart: searches group name, subject, and description
+00:06 +274: test/features/study_groups/screens/study_group_discovery_screen_test.dart: searches group name, subject, and description
+00:06 +275: test/features/study_groups/screens/study_group_discovery_screen_test.dart: searches group name, subject, and description
+00:06 +276: test/features/study_groups/screens/study_group_discovery_screen_test.dart: searches group name, subject, and description
+00:06 +277: test/features/study_groups/screens/study_group_discovery_screen_test.dart: searches group name, subject, and description
+00:06 +278: test/features/study_groups/screens/study_group_discovery_screen_test.dart: searches group name, subject, and description
+00:06 +279: test/features/study_groups/screens/study_group_details_screen_test.dart: renders group, creator, membership and local meeting info
+00:06 +280: test/features/study_groups/screens/study_group_details_screen_test.dart: renders group, creator, membership and local meeting info
+00:06 +281: test/features/study_groups/screens/create_study_group_screen_test.dart: validates required fields and integer capacity
+00:06 +282: test/features/study_groups/screens/create_study_group_screen_test.dart: validates required fields and integer capacity
+00:06 +283: test/features/study_groups/screens/create_study_group_screen_test.dart: validates required fields and integer capacity
+00:07 +284: test/features/study_groups/screens/create_study_group_screen_test.dart: validates required fields and integer capacity
+00:07 +285: test/features/study_groups/screens/create_study_group_screen_test.dart: validates required fields and integer capacity
+00:07 +286: test/features/study_groups/screens/create_study_group_screen_test.dart: validates required fields and integer capacity
+00:07 +287: test/features/study_groups/screens/create_study_group_screen_test.dart: validates required fields and integer capacity
+00:07 +288: test/features/study_groups/screens/create_study_group_screen_test.dart: validates required fields and integer capacity
+00:07 +289: test/features/study_groups/screens/create_study_group_screen_test.dart: validates required fields and integer capacity
+00:07 +290: test/features/study_groups/screens/create_study_group_screen_test.dart: validates required fields and integer capacity
+00:07 +291: test/features/study_groups/screens/create_study_group_screen_test.dart: validates required fields and integer capacity
+00:07 +292: test/features/study_groups/screens/create_study_group_screen_test.dart: validates required fields and integer capacity
+00:07 +293: test/features/study_groups/screens/create_study_group_screen_test.dart: validates required fields and integer capacity
+00:07 +294: test/features/study_groups/screens/create_study_group_screen_test.dart: validates required fields and integer capacity
+00:07 +295: test/features/study_groups/screens/create_study_group_screen_test.dart: validates required fields and integer capacity
+00:07 +296: test/features/study_groups/screens/study_group_discovery_screen_test.dart: study sessions round trip preserves discovery filters
+00:07 +297: test/widget_test.dart: Welcome screen displays core features
+00:07 +298: test/widget_test.dart: Welcome screen displays core features
+00:07 +299: test/widget_test.dart: Welcome screen displays core features
+00:07 +300: test/widget_test.dart: Welcome screen displays core features
+00:07 +301: test/widget_test.dart: Welcome screen displays core features
+00:07 +302: test/widget_test.dart: Welcome screen displays core features
+00:07 +303: test/features/study_groups/widgets/study_group_card_test.dart: renders group details, membership, seats, and location
+00:07 +304: test/features/study_groups/screens/study_group_discovery_screen_test.dart: joining from details reloads results and preserves discovery filters
+00:07 +305: test/features/study_groups/screens/study_group_discovery_screen_test.dart: joining from details reloads results and preserves discovery filters
+00:07 +306: test/features/study_groups/screens/study_group_discovery_screen_test.dart: joining from details reloads results and preserves discovery filters
+00:07 +307: test/features/study_groups/screens/study_group_discovery_screen_test.dart: joining from details reloads results and preserves discovery filters
+00:07 +308: test/features/study_groups/screens/create_study_group_screen_test.dart: creates a group with blank optional fields omitted
+00:07 +309: test/widget_test.dart: Authentication screen displays login controls
+00:07 +310: test/widget_test.dart: Authentication screen displays login controls
+00:07 +311: test/widget_test.dart: Authentication screen displays login controls
+00:07 +312: test/features/study_groups/screens/create_study_group_screen_test.dart: accepts maximum member capacity of one
+00:07 +313: test/features/study_groups/screens/create_study_group_screen_test.dart: accepts maximum member capacity of one
+00:07 +314: test/features/study_groups/screens/create_study_group_screen_test.dart: accepts maximum member capacity of one
+00:07 +315: test/features/study_groups/screens/create_study_group_screen_test.dart: accepts maximum member capacity of one
+00:08 +316: test/features/study_groups/screens/create_study_group_screen_test.dart: accepts maximum member capacity of one
+00:08 +317: test/features/study_groups/screens/create_study_group_screen_test.dart: accepts maximum member capacity of one
+00:08 +318: test/features/study_groups/screens/create_study_group_screen_test.dart: accepts maximum member capacity of one
+00:08 +319: test/features/study_groups/screens/study_group_details_screen_test.dart: back control preserves search and subject filter
+00:08 +320: test/features/study_groups/screens/study_group_details_screen_test.dart: back control preserves search and subject filter
+00:08 +321: test/features/study_groups/screens/study_group_details_screen_test.dart: back control preserves search and subject filter
+00:08 +322: test/features/study_groups/screens/study_group_details_screen_test.dart: back control preserves search and subject filter
+00:08 +323: test/features/study_groups/screens/create_study_group_screen_test.dart: trims an optional location and requires a complete schedule
+00:08 +324: test/features/study_groups/screens/create_study_group_screen_test.dart: trims an optional location and requires a complete schedule
+00:08 +325: test/features/study_groups/screens/create_study_group_screen_test.dart: trims an optional location and requires a complete schedule
+00:08 +326: test/features/study_groups/screens/study_group_discovery_screen_test.dart: successful creation refreshes groups and resets active filters
+00:08 +327: test/features/study_groups/screens/create_study_group_screen_test.dart: rejects an end time equal to the start time
+00:08 +328: test/features/study_groups/screens/study_group_discovery_screen_test.dart: cancelling creation preserves discovery filters
+00:08 +329: test/features/study_groups/screens/create_study_group_screen_test.dart: submits a local meeting schedule and returns created group
+00:08 +330: test/features/study_groups/screens/create_study_group_screen_test.dart: submits a local meeting schedule and returns created group
+00:08 +331: test/features/study_groups/screens/create_study_group_screen_test.dart: submits a local meeting schedule and returns created group
+00:09 +332: test/features/study_groups/screens/create_study_group_screen_test.dart: prevents duplicate submissions while provider is pending
+00:09 +333: test/features/study_groups/screens/create_study_group_screen_test.dart: shows provider errors and keeps the form open
+00:09 +334: All tests passed!
