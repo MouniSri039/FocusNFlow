@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/services/auth_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../campus_rooms/screens/campus_room_discovery_screen.dart';
+import '../group_chat/providers/sample_group_chat_provider.dart';
 import '../study_groups/providers/sample_study_group_provider.dart';
 import '../study_groups/screens/study_group_discovery_screen.dart';
 
@@ -111,15 +112,22 @@ class DashboardScreen extends StatelessWidget {
               title: const Text('Study groups'),
               subtitle: const Text('Browse sample study groups.'),
               trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => StudyGroupDiscoveryScreen(
-                    provider: SampleStudyGroupProvider(),
-                    currentUserId: user.uid,
-                    isMockData: true,
+              onTap: () {
+                final studyGroupProvider = SampleStudyGroupProvider();
+                final groupChatProvider = SampleGroupChatProvider(
+                  studyGroupProvider: studyGroupProvider,
+                );
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => StudyGroupDiscoveryScreen(
+                      provider: studyGroupProvider,
+                      chatProvider: groupChatProvider,
+                      currentUserId: user.uid,
+                      isMockData: true,
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
           ),
           Card(

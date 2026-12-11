@@ -4,6 +4,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:focus_n_flow/features/dashboard/dashboard_screen.dart';
+import 'package:focus_n_flow/features/group_chat/providers/group_chat_provider.dart';
+import 'package:focus_n_flow/features/group_chat/providers/sample_group_chat_provider.dart';
+import 'package:focus_n_flow/features/group_chat/screens/group_chat_screen.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group_draft.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group_location.dart';
@@ -71,6 +74,63 @@ void main() {
 
     expect(find.byKey(const ValueKey('study-group-card-g2')), findsOneWidget);
     expect(find.byKey(const ValueKey('study-group-card-g1')), findsNothing);
+  });
+
+  testWidgets('chat round trip preserves search and subject filter', (
+    tester,
+  ) async {
+    final studyGroupProvider = _FakeProvider(() async => groups);
+    final chatProvider = SampleGroupChatProvider(
+      studyGroupProvider: studyGroupProvider,
+      initialMessages: const [],
+    );
+    await _pumpScreen(
+      tester,
+      studyGroupProvider,
+      currentUserId: 'alice',
+      chatProvider: chatProvider,
+    );
+
+    await _search(tester, 'Calculus');
+    await _chooseDropdown(
+      tester,
+      const ValueKey('study-group-subject-filter'),
+      'MATH 201',
+    );
+    await tester.tap(find.byKey(const ValueKey('study-group-card-g1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('study-group-open-chat')));
+    await tester.pumpAndSettle();
+
+    final chat = tester.widget<GroupChatScreen>(find.byType(GroupChatScreen));
+    expect(chat.group.id, 'g1');
+    expect(chat.currentUserId, 'alice');
+    expect(chat.provider, same(chatProvider));
+    expect(find.text('Operating Systems Study Circle'), findsNothing);
+    expect(find.text('Calculus Workshop'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('study-group-details-back')));
+    await tester.pumpAndSettle();
+
+    expect(
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('study-group-search')))
+          .controller!
+          .text,
+      'Calculus',
+    );
+    expect(
+      tester
+          .widget<DropdownButton<String>>(
+            find.byKey(const ValueKey('study-group-subject-filter')),
+          )
+          .value,
+      'MATH 201',
+    );
+    expect(find.byKey(const ValueKey('study-group-card-g1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('study-group-card-g2')), findsNothing);
   });
 
   testWidgets(
@@ -157,11 +217,16 @@ void main() {
     tester,
   ) async {
     _setTestViewport(tester);
+    final studyGroupProvider = SampleStudyGroupProvider();
+    final chatProvider = SampleGroupChatProvider(
+      studyGroupProvider: studyGroupProvider,
+    );
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(useMaterial3: true),
         home: StudyGroupDiscoveryScreen(
-          provider: SampleStudyGroupProvider(),
+          provider: studyGroupProvider,
+          chatProvider: chatProvider,
           currentUserId: 'test-user-uid',
           isMockData: true,
         ),
@@ -451,6 +516,8 @@ void main() {
       find.byType(StudyGroupDiscoveryScreen),
     );
     expect(discovery.currentUserId, 'authenticated-test-uid');
+    final chatProvider = discovery.chatProvider as SampleGroupChatProvider;
+    expect(chatProvider.studyGroupProvider, same(discovery.provider));
 
     await tester.tap(find.byKey(const ValueKey('study-group-create-action')));
     await tester.pumpAndSettle();
@@ -467,6 +534,7 @@ Future<void> _pumpScreen(
   StudyGroupProvider provider, {
   String currentUserId = 'test-user-1',
   bool settle = true,
+  GroupChatProvider? chatProvider,
 }) async {
   _setTestViewport(tester);
   await tester.pumpWidget(
@@ -474,6 +542,12 @@ Future<void> _pumpScreen(
       theme: ThemeData(useMaterial3: true),
       home: StudyGroupDiscoveryScreen(
         provider: provider,
+        chatProvider:
+            chatProvider ??
+            SampleGroupChatProvider(
+              studyGroupProvider: provider,
+              initialMessages: const [],
+            ),
         currentUserId: currentUserId,
       ),
     ),
@@ -570,8 +644,12 @@ class _FakeProvider implements StudyGroupProvider {
   Future<List<StudyGroup>> loadGroups() => loader();
 
   @override
-  Future<StudyGroup?> getGroupById(String groupId) =>
-      throw UnimplementedError();
+  Future<StudyGroup?> getGroupById(String groupId) async {
+    for (final group in await loader()) {
+      if (group.id == groupId) return group;
+    }
+    return null;
+  }
 
   @override
   Future<StudyGroup> createGroup(

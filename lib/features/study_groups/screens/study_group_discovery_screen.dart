@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../group_chat/providers/group_chat_provider.dart';
 import '../logic/study_group_filter.dart';
 import '../models/study_group.dart';
 import '../providers/study_group_provider.dart';
@@ -12,11 +13,13 @@ class StudyGroupDiscoveryScreen extends StatefulWidget {
   const StudyGroupDiscoveryScreen({
     super.key,
     required this.provider,
+    required this.chatProvider,
     required this.currentUserId,
     this.isMockData = false,
   });
 
   final StudyGroupProvider provider;
+  final GroupChatProvider chatProvider;
   final String currentUserId;
   final bool isMockData;
 
@@ -346,6 +349,7 @@ class _StudyGroupDiscoveryScreenState extends State<StudyGroupDiscoveryScreen> {
                         builder: (_) => StudyGroupDetailsScreen(
                           group: group,
                           provider: widget.provider,
+                          chatProvider: widget.chatProvider,
                           currentUserId: widget.currentUserId,
                           onMembershipChanged: _retry,
                         ),
@@ -405,7 +409,7 @@ class _SampleDataNotice extends StatelessWidget {
           SizedBox(width: 10),
           Expanded(
             child: Text(
-              'SAMPLE DATA  ·  Demo groups only; no live memberships.',
+              'SAMPLE DATA  \u00B7  Demo groups only; no live memberships.',
               style: TextStyle(color: AppTheme.ink, height: 1.4),
             ),
           ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../group_chat/providers/group_chat_provider.dart';
+import '../../group_chat/screens/group_chat_screen.dart';
 import '../models/study_group.dart';
 import '../models/study_group_meeting_schedule.dart';
 import '../providers/study_group_provider.dart';
@@ -10,12 +12,14 @@ class StudyGroupDetailsScreen extends StatefulWidget {
     super.key,
     required this.group,
     required this.provider,
+    required this.chatProvider,
     required this.currentUserId,
     this.onMembershipChanged,
   });
 
   final StudyGroup group;
   final StudyGroupProvider provider;
+  final GroupChatProvider chatProvider;
   final String currentUserId;
   final VoidCallback? onMembershipChanged;
 
@@ -30,6 +34,7 @@ class StudyGroupDetailsScreen extends StatefulWidget {
 class _StudyGroupDetailsScreenState extends State<StudyGroupDetailsScreen> {
   late StudyGroup _group;
   bool _isSaving = false;
+  bool _isCheckingChatAccess = false;
 
   @override
   void initState() {
@@ -91,6 +96,51 @@ class _StudyGroupDetailsScreenState extends State<StudyGroupDetailsScreen> {
     return wasMember
         ? 'Could not leave the study group. Please try again.'
         : 'Could not join the study group. Please try again.';
+  }
+
+  Future<void> _openGroupChat() async {
+    if (_isCheckingChatAccess || _isSaving || !_isMember) return;
+    setState(() => _isCheckingChatAccess = true);
+    try {
+      final latestGroup = await widget.provider.getGroupById(_group.id);
+      if (!mounted) return;
+      setState(() {
+        _isCheckingChatAccess = false;
+        if (latestGroup != null) _group = latestGroup;
+      });
+
+      if (latestGroup == null) {
+        _showFeedback(
+          'This study group is no longer available.',
+          isError: true,
+        );
+        return;
+      }
+      if (!latestGroup.memberIds.contains(widget.currentUserId)) {
+        _showFeedback(
+          'You are no longer a member of this study group.',
+          isError: true,
+        );
+        return;
+      }
+
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => GroupChatScreen(
+            group: latestGroup,
+            currentUserId: widget.currentUserId,
+            provider: widget.chatProvider,
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isCheckingChatAccess = false);
+      _showFeedback(
+        'Could not verify group membership. Please try again.',
+        isError: true,
+      );
+    }
   }
 
   void _showFeedback(String message, {bool isError = false}) {
@@ -207,6 +257,27 @@ class _StudyGroupDetailsScreenState extends State<StudyGroupDetailsScreen> {
               ],
             ),
             const SizedBox(height: 20),
+            if (_isMember) ...[
+              OutlinedButton.icon(
+                key: const ValueKey('study-group-open-chat'),
+                onPressed: _isSaving || _isCheckingChatAccess
+                    ? null
+                    : _openGroupChat,
+                icon: _isCheckingChatAccess
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.chat_bubble_outline_rounded),
+                label: Text(
+                  _isCheckingChatAccess
+                      ? 'Checking access…'
+                      : 'Open Group Chat',
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             FilledButton.icon(
               key: const ValueKey('study-group-membership-action'),
               onPressed: buttonEnabled ? _changeMembership : null,
@@ -354,7 +425,7 @@ class _ScheduleRow extends StatelessWidget {
 
     return _DetailRow(
       label: 'Schedule',
-      value: '$date · $startTime – $endTime',
+      value: '$date \u00B7 $startTime – $endTime',
       key: const ValueKey('study-group-detail-schedule'),
     );
   }

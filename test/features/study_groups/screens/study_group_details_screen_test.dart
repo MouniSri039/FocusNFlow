@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:focus_n_flow/features/group_chat/models/chat_message.dart';
+import 'package:focus_n_flow/features/group_chat/providers/group_chat_provider.dart';
+import 'package:focus_n_flow/features/group_chat/providers/sample_group_chat_provider.dart';
+import 'package:focus_n_flow/features/group_chat/screens/group_chat_screen.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group_draft.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group_location.dart';
@@ -116,6 +120,89 @@ void main() {
     );
     expect(find.text('Creator'), findsOneWidget);
     expect(button.onPressed, isNull);
+  });
+
+  testWidgets('a current member opens the chat with group and user identity', (
+    tester,
+  ) async {
+    final group = _group();
+    final studyGroupProvider = _FakeProvider([group]);
+    final chatProvider = _CapturingChatProvider();
+    await _pumpDetails(
+      tester,
+      group,
+      provider: studyGroupProvider,
+      chatProvider: chatProvider,
+      currentUserId: 'student-1',
+    );
+
+    expect(find.text('Open Group Chat'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('study-group-open-chat')));
+    await tester.pumpAndSettle();
+
+    final chatScreen = tester.widget<GroupChatScreen>(
+      find.byType(GroupChatScreen),
+    );
+    expect(chatScreen.group.id, group.id);
+    expect(chatScreen.currentUserId, 'student-1');
+    expect(chatScreen.provider, same(chatProvider));
+    expect(chatProvider.watchedGroupId, group.id);
+    expect(chatProvider.watchedUserId, 'student-1');
+    expect(studyGroupProvider.lookupCalls, 1);
+  });
+
+  testWidgets('the group creator can open chat', (tester) async {
+    final group = _group();
+    final chatProvider = _CapturingChatProvider();
+    await _pumpDetails(
+      tester,
+      group,
+      chatProvider: chatProvider,
+      currentUserId: group.creatorId,
+    );
+
+    expect(find.text('Creator'), findsOneWidget);
+    expect(find.text('Open Group Chat'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('study-group-open-chat')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GroupChatScreen), findsOneWidget);
+    expect(chatProvider.watchedUserId, group.creatorId);
+  });
+
+  testWidgets('nonmember has no chat action in details', (tester) async {
+    await _pumpDetails(tester, _group(), currentUserId: 'outsider');
+
+    expect(find.byKey(const ValueKey('study-group-open-chat')), findsNothing);
+  });
+
+  testWidgets('a stale member snapshot cannot open chat after leaving', (
+    tester,
+  ) async {
+    final original = _group();
+    final current = _group(
+      memberIds: const ['professor-sample-1', 'student-2'],
+    );
+    final studyGroupProvider = _FakeProvider([current]);
+    final chatProvider = _CapturingChatProvider();
+    await _pumpDetails(
+      tester,
+      original,
+      provider: studyGroupProvider,
+      chatProvider: chatProvider,
+      currentUserId: 'student-1',
+    );
+
+    await tester.tap(find.byKey(const ValueKey('study-group-open-chat')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GroupChatScreen), findsNothing);
+    expect(
+      find.text('You are no longer a member of this study group.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('study-group-open-chat')), findsNothing);
+    expect(chatProvider.watchCalls, 0);
   });
 
   testWidgets('successful join updates counts and action immediately', (
@@ -311,6 +398,10 @@ void main() {
       subject: 'Web Development',
     );
     final provider = _FakeProvider([group, otherGroup]);
+    final chatProvider = SampleGroupChatProvider(
+      studyGroupProvider: provider,
+      initialMessages: const [],
+    );
     tester.view.physicalSize = const Size(430, 1000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -321,6 +412,7 @@ void main() {
         theme: ThemeData(useMaterial3: true),
         home: StudyGroupDiscoveryScreen(
           provider: provider,
+          chatProvider: chatProvider,
           currentUserId: 'student-1',
         ),
       ),
@@ -377,6 +469,7 @@ Future<void> _pumpDetails(
   WidgetTester tester,
   StudyGroup group, {
   _FakeProvider? provider,
+  GroupChatProvider? chatProvider,
   String currentUserId = 'student-1',
   VoidCallback? onMembershipChanged,
 }) async {
@@ -385,12 +478,19 @@ Future<void> _pumpDetails(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
 
+  final studyGroupProvider = provider ?? _FakeProvider([group]);
   await tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(useMaterial3: true),
       home: StudyGroupDetailsScreen(
         group: group,
-        provider: provider ?? _FakeProvider([group]),
+        provider: studyGroupProvider,
+        chatProvider:
+            chatProvider ??
+            SampleGroupChatProvider(
+              studyGroupProvider: studyGroupProvider,
+              initialMessages: const [],
+            ),
         currentUserId: currentUserId,
         onMembershipChanged: onMembershipChanged,
       ),
@@ -451,12 +551,19 @@ class _FakeProvider implements StudyGroupProvider {
   int joinCalls = 0;
   int leaveCalls = 0;
   String? lastUserId;
+  int lookupCalls = 0;
 
   @override
   Future<List<StudyGroup>> loadGroups() async => groups;
 
   @override
-  Future<StudyGroup?> getGroupById(String groupId) async => null;
+  Future<StudyGroup?> getGroupById(String groupId) async {
+    lookupCalls++;
+    for (final group in groups) {
+      if (group.id == groupId) return group;
+    }
+    return null;
+  }
 
   @override
   Future<StudyGroup> createGroup(
@@ -486,4 +593,28 @@ class _FakeProvider implements StudyGroupProvider {
           ),
         );
   }
+}
+
+class _CapturingChatProvider implements GroupChatProvider {
+  String? watchedGroupId;
+  String? watchedUserId;
+  int watchCalls = 0;
+
+  @override
+  Stream<List<ChatMessage>> watchMessages(
+    String groupId, {
+    required String userId,
+  }) {
+    watchCalls++;
+    watchedGroupId = groupId;
+    watchedUserId = userId;
+    return Stream.value(const []);
+  }
+
+  @override
+  Future<ChatMessage> sendMessage(
+    String groupId, {
+    required String userId,
+    required String text,
+  }) => throw UnimplementedError();
 }
