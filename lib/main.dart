@@ -1,3 +1,4 @@
+import 'core/services/remote_config_service.dart';
 import 'core/services/crash_reporting_service.dart';
 import 'core/services/analytics_service.dart';
 
@@ -19,6 +20,8 @@ Future<void> main() async {
     // Reporting setup must not prevent startup.
   }
 
+  await RemoteConfigService.initialize();
+
   runApp(const FocusNFlowApp());
 }
 
@@ -32,6 +35,35 @@ class FocusNFlowApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       navigatorObservers: [AnalyticsService.observer],
+      builder: (context, child) {
+        final message = RemoteConfigService.announcement;
+
+        if (message.isEmpty) {
+          return child ?? const SizedBox.shrink();
+        }
+
+        return Column(
+          children: [
+            Material(
+              color: Theme.of(context).colorScheme.primaryContainer,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.campaign_outlined),
+                      const SizedBox(width: 10),
+                      Expanded(child: Text(message)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Expanded(child: child ?? const SizedBox.shrink()),
+          ],
+        );
+      },
       home: const AuthGate(),
     );
   }
