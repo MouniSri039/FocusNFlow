@@ -480,6 +480,54 @@ test("heartbeat rejects missing, nonmember, and explicitly departed participants
   await assert.rejects(heartbeatFocusSession(callable("member-1", key)), codeIs("failed-precondition"));
 });
 
+test("presence updates mark offline without leaving, changing count, or timer version", async () => {
+  const { db, createFocusSession, joinFocusSession, updateFocusSessionPresence } = makeHarness();
+  await createFocusSession(callable("creator", createData()));
+  await joinFocusSession(callable("member-1", { groupId: GROUP_ID, sessionId: SESSION_ID }));
+  const sessionPath = `studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`;
+  const participantPath = `${sessionPath}/participants/member-1`;
+  const before = db.read(sessionPath);
+
+  const updated = await updateFocusSessionPresence(
+    callable("member-1", { groupId: GROUP_ID, sessionId: SESSION_ID, online: false }),
+  );
+  const participant = db.read(participantPath);
+  const after = db.read(sessionPath);
+
+  assert.equal(updated.presence, "offline");
+  assert.equal(participant.presence, "offline");
+  assert.equal(participant.leftAt, null);
+  assert.equal(after.participantCount, before.participantCount);
+  assert.equal(after.version, before.version);
+  await assert.rejects(
+    updateFocusSessionPresence(
+      callable("outsider", { groupId: GROUP_ID, sessionId: SESSION_ID, online: false }),
+    ),
+    codeIs("permission-denied"),
+  );
+});
+
+test("presence reconnect is idempotent and requires active participation", async () => {
+  const { db, createFocusSession, joinFocusSession, leaveFocusSession, updateFocusSessionPresence } = makeHarness();
+  await createFocusSession(callable("creator", createData()));
+  await joinFocusSession(callable("member-1", { groupId: GROUP_ID, sessionId: SESSION_ID }));
+  const key = { groupId: GROUP_ID, sessionId: SESSION_ID, online: true };
+  await updateFocusSessionPresence(callable("member-1", key));
+  const sessionPath = `studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`;
+  const participantPath = `${sessionPath}/participants/member-1`;
+  const version = db.read(sessionPath).version;
+  const count = db.read(sessionPath).participantCount;
+  await updateFocusSessionPresence(callable("member-1", key));
+  assert.equal(db.read(sessionPath).version, version);
+  assert.equal(db.read(sessionPath).participantCount, count);
+  await leaveFocusSession(callable("member-1", { groupId: GROUP_ID, sessionId: SESSION_ID }));
+  await assert.rejects(
+    updateFocusSessionPresence(callable("member-1", key)),
+    codeIs("failed-precondition"),
+  );
+  assert.equal(db.read(participantPath).leftAt instanceof Timestamp, true);
+});
+
 test("expiry marks stale presence offline while retaining membership, count, and timer version", async () => {
   const initial = Date.parse("2026-12-12T12:30:00.000Z");
   const { db, setNow, createFocusSession, expireStaleFocusParticipants } =

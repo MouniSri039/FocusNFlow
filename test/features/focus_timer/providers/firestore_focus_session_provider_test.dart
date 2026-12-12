@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:focus_n_flow/features/focus_timer/data/focus_session_callable_source.dart';
 import 'package:focus_n_flow/features/focus_timer/data/focus_session_document_source.dart';
 import 'package:focus_n_flow/features/focus_timer/models/focus_session.dart';
+import 'package:focus_n_flow/features/focus_timer/models/focus_session_draft.dart';
 import 'package:focus_n_flow/features/focus_timer/providers/firestore_focus_session_provider.dart';
 import 'package:focus_n_flow/features/focus_timer/providers/focus_session_provider.dart';
 import 'package:focus_n_flow/features/study_groups/providers/sample_study_group_provider.dart';
@@ -13,16 +16,20 @@ import '../focus_timer_test_support.dart';
 void main() {
   group('FirestoreFocusSessionProvider', () {
     late _FakeFocusSessionDocumentSource source;
+    late _FakeFocusSessionCallableSource callables;
     late SampleStudyGroupProvider groups;
     late FirestoreFocusSessionProvider provider;
 
     setUp(() {
       source = _FakeFocusSessionDocumentSource();
+      callables = _FakeFocusSessionCallableSource();
       groups = focusTestGroups();
       provider = FirestoreFocusSessionProvider(
         studyGroupProvider: groups,
         currentUserUid: () => 'member-1',
         documentSource: source,
+        callableSource: callables,
+        sessionIdGenerator: () => 'generatedsessionid01',
       );
     });
 
@@ -262,6 +269,160 @@ void main() {
         await subscription.cancel();
       },
     );
+
+    test(
+      'creates through callable without trusting creator identity input',
+      () async {
+        source.singleDocuments['generatedsessionid01'] = _sessionDocument(
+          'generatedsessionid01',
+          _sessionData(creatorUid: 'member-1'),
+        );
+        source.participantDocuments['generatedsessionid01'] = [
+          _participantDocument('member-1'),
+        ];
+        final created = await provider.createSession(
+          FocusSessionDraft(
+            groupId: 'group-1',
+            creatorUid: 'member-1',
+            name: '  Study sprint  ',
+            focusDuration: const Duration(minutes: 25),
+            breakDuration: const Duration(minutes: 5),
+            repeatCycles: true,
+          ),
+          userUid: 'member-1',
+        );
+
+        expect(created.session.id, 'generatedsessionid01');
+        expect(created.activeParticipants.single.userUid, 'member-1');
+        expect(callables.calls.single.$1, 'createFocusSession');
+        expect(callables.calls.single.$2, {
+          'groupId': 'group-1',
+          'sessionId': 'generatedsessionid01',
+          'name': 'Study sprint',
+          'focusDurationMillis': 25 * 60 * 1000,
+          'breakDurationMillis': 5 * 60 * 1000,
+          'repeatCycles': true,
+        });
+        expect(callables.calls.single.$2.containsKey('creatorUid'), isFalse);
+      },
+    );
+
+    test(
+      'routes join presence timer controls and sync through callables',
+      () async {
+        source.singleDocuments['session-1'] = _sessionDocument(
+          'session-1',
+          _sessionData(),
+        );
+        source.participantDocuments['session-1'] = [
+          _participantDocument('creator-1'),
+          _participantDocument('member-1'),
+        ];
+        await provider.joinSession('group-1', 'session-1', userUid: 'member-1');
+        await provider.updatePresence(
+          'group-1',
+          'session-1',
+          userUid: 'member-1',
+          online: true,
+        );
+        await provider.updatePresence(
+          'group-1',
+          'session-1',
+          userUid: 'member-1',
+          online: false,
+        );
+        await provider.startSession(
+          'group-1',
+          'session-1',
+          userUid: 'member-1',
+          expectedVersion: 4,
+        );
+        await provider.pauseSession(
+          'group-1',
+          'session-1',
+          userUid: 'member-1',
+          expectedVersion: 5,
+        );
+        await provider.resumeSession(
+          'group-1',
+          'session-1',
+          userUid: 'member-1',
+          expectedVersion: 6,
+        );
+        await provider.endSession(
+          'group-1',
+          'session-1',
+          userUid: 'member-1',
+          expectedVersion: 7,
+        );
+        await provider.synchronizeSession(
+          'group-1',
+          'session-1',
+          userUid: 'member-1',
+        );
+
+        expect(callables.calls.map((call) => call.$1), [
+          'joinFocusSession',
+          'heartbeatFocusSession',
+          'updateFocusSessionPresence',
+          'startFocusSession',
+          'pauseFocusSession',
+          'resumeFocusSession',
+          'endFocusSession',
+          'synchronizeFocusSession',
+        ]);
+        expect(callables.calls[3].$2['expectedVersion'], 4);
+        expect(
+          callables.calls.every((call) => !call.$2.containsKey('userUid')),
+          isTrue,
+        );
+      },
+    );
+
+    test('membership revocation prevents callable mutations', () async {
+      final nonmember = FirestoreFocusSessionProvider(
+        studyGroupProvider: focusTestGroups(members: const ['creator-1']),
+        currentUserUid: () => 'member-1',
+        documentSource: source,
+        callableSource: callables,
+      );
+      await expectLater(
+        nonmember.joinSession('group-1', 'session-1', userUid: 'member-1'),
+        throwsA(isA<FocusSessionUnauthorizedException>()),
+      );
+      expect(callables.calls, isEmpty);
+    });
+
+    test('maps full and stale-version callable errors', () async {
+      callables.error = FirebaseFunctionsException(
+        code: 'resource-exhausted',
+        message: 'full',
+      );
+      await expectLater(
+        provider.joinSession('group-1', 'session-1', userUid: 'member-1'),
+        throwsA(isA<FocusSessionFullException>()),
+      );
+      callables.error = FirebaseFunctionsException(
+        code: 'aborted',
+        message: 'stale',
+        details: {'expectedVersion': 3, 'actualVersion': 4},
+      );
+      await expectLater(
+        provider.startSession(
+          'group-1',
+          'session-1',
+          userUid: 'member-1',
+          expectedVersion: 3,
+        ),
+        throwsA(
+          isA<FocusSessionStaleVersionException>().having(
+            (error) => error.actual,
+            'actual version',
+            4,
+          ),
+        ),
+      );
+    });
   });
 }
 
@@ -269,6 +430,20 @@ class _FakeFocusSessionDocumentSource implements FocusSessionDocumentSource {
   final sessions = StreamController<List<FocusSessionDocument>>.broadcast();
   final sessionStreams = <String, StreamController<FocusSessionDocument?>>{};
   final participants = <String, StreamController<List<FocusSessionDocument>>>{};
+  final singleDocuments = <String, FocusSessionDocument?>{};
+  final participantDocuments = <String, List<FocusSessionDocument>>{};
+
+  @override
+  Future<FocusSessionDocument?> getSession(
+    String groupId,
+    String sessionId,
+  ) async => singleDocuments[sessionId];
+
+  @override
+  Future<List<FocusSessionDocument>> getParticipants(
+    String groupId,
+    String sessionId,
+  ) async => participantDocuments[sessionId] ?? const [];
 
   @override
   Stream<List<FocusSessionDocument>> watchSessions(String groupId) =>
@@ -297,10 +472,23 @@ class _FakeFocusSessionDocumentSource implements FocusSessionDocumentSource {
   }
 }
 
+class _FakeFocusSessionCallableSource implements FocusSessionCallableSource {
+  final calls = <(String, Map<String, Object?>)>[];
+  Object? error;
+
+  @override
+  Future<Object?> call(String name, Map<String, Object?> data) async {
+    calls.add((name, Map.unmodifiable(data)));
+    if (error != null) throw error!;
+    return const {};
+  }
+}
+
 FocusSessionDocument _sessionDocument(String id, Map<String, dynamic> data) =>
     FocusSessionDocument(id: id, data: data);
 
 Map<String, dynamic> _sessionData({
+  String creatorUid = 'creator-1',
   String status = 'waiting',
   String phase = 'waiting',
   DateTime? createdAt,
@@ -313,7 +501,7 @@ Map<String, dynamic> _sessionData({
 }) {
   final created = createdAt ?? DateTime.utc(2026, 12, 10, 14);
   return {
-    'creatorUid': 'creator-1',
+    'creatorUid': creatorUid,
     'name': 'Deep work',
     'status': status,
     'phase': phase,

@@ -61,6 +61,40 @@ void main() {
     );
   });
 
+  testWidgets('presence connection errors are shown and recover on heartbeat', (
+    tester,
+  ) async {
+    final harness = await _harness();
+    _disposeAfterTest(tester, harness);
+    harness.provider.failNextPresence = true;
+    await _pumpRoom(tester, harness, isDemoData: false);
+
+    expect(
+      find.text(
+        'Connection unavailable. Presence will update automatically when the connection returns.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.pump(const Duration(seconds: 30));
+
+    expect(
+      find.text(
+        'Connection unavailable. Presence will update automatically when the connection returns.',
+      ),
+      findsNothing,
+    );
+    await tester.drag(
+      find.byKey(const ValueKey('focus-session-room-content')),
+      const Offset(0, -1000),
+    );
+    await tester.pump();
+    expect(
+      find.text('Timer and participant updates sync live with this group.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('waiting creator starts a session and sees timestamp countdown', (
     tester,
   ) async {
@@ -221,6 +255,8 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('focus-session-control-end')));
     await _pumpFrames(tester);
+    expect(harness.provider.presenceUpdates.last, isFalse);
+    expect(harness.provider.presenceUpdates, hasLength(2));
     expect(find.text('Ended'), findsOneWidget);
     expect(find.text('Ended by the creator'), findsOneWidget);
     expect(
@@ -439,6 +475,7 @@ Future<void> _pumpRoom(
   _Harness harness, {
   FocusSessionSnapshot? initial,
   String? currentUserId,
+  bool isDemoData = true,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -447,6 +484,7 @@ Future<void> _pumpRoom(
         currentUserId: currentUserId ?? harness.currentUserId,
         provider: harness.provider,
         initialSnapshot: initial ?? harness.snapshot,
+        isDemoData: isDemoData,
         clock: harness.clock.call,
       ),
     ),
@@ -515,11 +553,33 @@ class _RoomTestProvider extends SampleFocusSessionProvider {
 
   final bool staleOnStart;
   bool failNextWatch = false;
+  bool failNextPresence = false;
   int synchronizeCalls = 0;
   int startCalls = 0;
   FocusSessionSnapshot? lastControlSnapshot;
   int leaveCalls = 0;
+  final presenceUpdates = <bool>[];
   FocusSessionSnapshot? lastLeaveSnapshot;
+
+  @override
+  Future<FocusSessionSnapshot> updatePresence(
+    String groupId,
+    String sessionId, {
+    required String userUid,
+    required bool online,
+  }) {
+    presenceUpdates.add(online);
+    if (failNextPresence) {
+      failNextPresence = false;
+      return Future.error(const FocusSessionOfflineException());
+    }
+    return super.updatePresence(
+      groupId,
+      sessionId,
+      userUid: userUid,
+      online: online,
+    );
+  }
 
   @override
   Stream<FocusSessionSnapshot> watchSession(
