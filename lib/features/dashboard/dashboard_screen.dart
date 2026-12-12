@@ -12,17 +12,26 @@ import '../campus_rooms/screens/campus_room_discovery_screen.dart';
 import '../group_chat/providers/sample_group_chat_provider.dart';
 import '../focus_timer/providers/sample_focus_session_provider.dart';
 import '../study_groups/providers/sample_study_group_provider.dart';
+import '../study_groups/providers/firestore_study_group_provider.dart';
+import '../study_groups/providers/study_group_provider.dart';
 import '../study_groups/screens/study_group_discovery_screen.dart';
 import '../study_sessions/providers/sample_study_session_provider.dart';
+
+const _defaultUseSampleStudyGroups = bool.fromEnvironment(
+  'USE_SAMPLE_STUDY_GROUPS',
+  defaultValue: false,
+);
 
 class DashboardScreen extends StatelessWidget {
   final User user;
   final Stream<String?>? authenticatedUserIds;
+  final bool useSampleStudyGroups;
 
   const DashboardScreen({
     super.key,
     required this.user,
     this.authenticatedUserIds,
+    this.useSampleStudyGroups = _defaultUseSampleStudyGroups,
   });
 
   @override
@@ -165,10 +174,17 @@ class DashboardScreen extends StatelessWidget {
             child: ListTile(
               leading: const Icon(Icons.groups_outlined),
               title: const Text('Study groups'),
-              subtitle: const Text('Browse sample study groups.'),
+              subtitle: Text(
+                useSampleStudyGroups
+                    ? 'Browse sample study groups.'
+                    : 'Discover study groups and join classmates.',
+              ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () async {
-                final studyGroupProvider = SampleStudyGroupProvider();
+                final StudyGroupProvider studyGroupProvider =
+                    useSampleStudyGroups
+                    ? SampleStudyGroupProvider()
+                    : FirestoreStudyGroupProvider();
                 final groupChatProvider = SampleGroupChatProvider(
                   studyGroupProvider: studyGroupProvider,
                 );
@@ -188,7 +204,7 @@ class DashboardScreen extends StatelessWidget {
                         sessionProvider: studySessionProvider,
                         focusSessionProvider: focusSessionProvider,
                         currentUserId: user.uid,
-                        isMockData: true,
+                        isMockData: useSampleStudyGroups,
                       ),
                     ),
                   );

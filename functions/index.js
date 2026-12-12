@@ -7,6 +7,8 @@ initializeApp();
 
 const db = getFirestore();
 
+Object.assign(exports, require("./study_groups"));
+
 async function calculateSummary(uid, transaction = null) {
   const tasks = db.collection("users").doc(uid).collection("tasks");
 

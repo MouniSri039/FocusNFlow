@@ -122,6 +122,36 @@ void main() {
     });
 
     test(
+      'uses the persisted aggregate count when the visible roster is partial',
+      () {
+        final group = _group(
+          id: 'private-roster',
+          name: 'Private Roster',
+          subject: 'CS 101',
+          description: 'Roster is private.',
+          creatorId: 'creator',
+          memberIds: const ['creator', 'viewer'],
+          memberCount: 4,
+          maxMembers: 5,
+        );
+
+        expect(group.memberCount, 4);
+        expect(
+          filterStudyGroups([
+            group,
+          ], filters: StudyGroupFilters(minimumAvailableSeats: 2)),
+          isEmpty,
+        );
+        expect(
+          filterStudyGroups([
+            group,
+          ], filters: StudyGroupFilters(minimumAvailableSeats: 1)),
+          [group],
+        );
+      },
+    );
+
+    test(
       'zero available seats meet a zero threshold but not a positive one',
       () {
         final zeroThreshold = filterStudyGroups([
@@ -256,6 +286,7 @@ StudyGroup _group({
   required String description,
   required String creatorId,
   required Iterable<String> memberIds,
+  int? memberCount,
   required int maxMembers,
 }) {
   return StudyGroup(
@@ -265,6 +296,7 @@ StudyGroup _group({
     description: description,
     creatorId: creatorId,
     memberIds: memberIds,
+    memberCount: memberCount,
     maxMembers: maxMembers,
     createdAt: DateTime.utc(2026, 1, 1),
   );

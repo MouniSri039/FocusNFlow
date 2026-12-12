@@ -21,6 +21,24 @@ abstract interface class StudyGroupProvider {
   Future<StudyGroup> leaveGroup(String groupId, {required String userId});
 }
 
+/// Thrown when a signed-in user is required for a persistent group operation.
+class StudyGroupAuthenticationException implements Exception {
+  const StudyGroupAuthenticationException();
+
+  @override
+  String toString() => 'Authentication is required for this operation.';
+}
+
+/// Thrown when a caller-provided identity does not match Firebase Auth.
+class StudyGroupIdentityMismatchException implements Exception {
+  const StudyGroupIdentityMismatchException(this.field);
+
+  final String field;
+
+  @override
+  String toString() => 'The supplied $field does not match the signed-in user.';
+}
+
 /// Thrown when a requested study group does not exist.
 class StudyGroupNotFoundException implements Exception {
   const StudyGroupNotFoundException(this.groupId);

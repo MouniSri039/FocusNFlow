@@ -574,7 +574,9 @@ void main() {
   testWidgets('dashboard entry opens the discovery screen', (tester) async {
     _setTestViewport(tester);
     await tester.pumpWidget(
-      MaterialApp(home: DashboardScreen(user: _TestUser())),
+      MaterialApp(
+        home: DashboardScreen(user: _TestUser(), useSampleStudyGroups: true),
+      ),
     );
 
     await tester.ensureVisible(find.text('Study groups'));

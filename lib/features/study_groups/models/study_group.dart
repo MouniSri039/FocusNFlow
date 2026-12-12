@@ -13,6 +13,7 @@ class StudyGroup {
     required String subject,
     required String creatorId,
     required Iterable<String> memberIds,
+    int? memberCount,
     required int maxMembers,
     required DateTime createdAt,
     this.meetingLocation,
@@ -24,6 +25,7 @@ class StudyGroup {
        creatorId = _requiredText(creatorId, 'creatorId'),
        memberIds = _validatedMemberIds(memberIds),
        maxMembers = _positiveCapacity(maxMembers),
+       memberCount = memberCount ?? memberIds.length,
        createdAt = createdAt.toUtc() {
     if (!this.memberIds.contains(this.creatorId)) {
       throw ArgumentError.value(
@@ -32,11 +34,12 @@ class StudyGroup {
         'Must include the creator ID.',
       );
     }
-    if (this.memberIds.length > this.maxMembers) {
+    if (this.memberCount < this.memberIds.length ||
+        this.memberCount > this.maxMembers) {
       throw ArgumentError.value(
-        maxMembers,
-        'maxMembers',
-        'Must be at least the current member count.',
+        memberCount,
+        'memberCount',
+        'Must include known members and not exceed maximum capacity.',
       );
     }
   }
@@ -46,13 +49,18 @@ class StudyGroup {
   final String description;
   final String subject;
   final String creatorId;
+
+  /// Member IDs visible in this snapshot.
+  ///
+  /// Sample providers include the complete roster. A persistent provider may
+  /// include only the creator and the authenticated viewer to avoid exposing
+  /// other members' identifiers. Use [memberCount] for aggregate counts.
   final List<String> memberIds;
   final int maxMembers;
+  final int memberCount;
   final StudyGroupLocation? meetingLocation;
   final StudyGroupMeetingSchedule? meetingSchedule;
   final DateTime createdAt;
-
-  int get memberCount => memberIds.length;
 
   static String _requiredText(String value, String name) {
     if (value.trim().isEmpty) {

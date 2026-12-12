@@ -8,6 +8,15 @@ service cloud.firestore {
              request.auth.uid == uid;
     }
 
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isActiveGroupMember(groupId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/studyGroups/$(groupId)/members/$(request.auth.uid));
+    }
+
     match /users/{uid} {
       allow read, create, update, delete: if isOwner(uid);
 
@@ -27,6 +36,32 @@ service cloud.firestore {
       match /plans/{planId} {
         allow read, write: if isOwner(uid);
       }
+    }
+
+    // Group metadata contains only discoverable group information and an
+    // aggregate member count. Member identifiers are stored separately.
+    match /studyGroups/{groupId} {
+      allow get, list: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    // Members can read only their own membership document. Collection-group
+    // listing is safe only when the query constrains userUid to the caller.
+    // All membership writes are performed by authenticated callable functions.
+    match /{path=**}/members/{memberUid} {
+      allow get: if isSignedIn() && request.auth.uid == memberUid;
+      allow list: if isSignedIn() &&
+                  resource.data.userUid == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    // Group-scoped private data (including future chat, study sessions, and
+    // focus sessions) is available only while the caller's membership exists.
+    // Privileged writes are performed by authenticated callable functions.
+    match /studyGroups/{groupId}/{subcollection}/{path=**} {
+      allow read: if subcollection != 'members' &&
+                  isActiveGroupMember(groupId);
+      allow write: if false;
     }
 
     match /{document=**} {

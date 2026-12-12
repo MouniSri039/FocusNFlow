@@ -1,5 +1,6 @@
 import json
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 import urllib.request
 import urllib.error
 
@@ -9,6 +10,7 @@ DB = (
     f"http://127.0.0.1:8080/v1/projects/{PROJECT}"
     "/databases/(default)/documents"
 )
+FUNCTIONS = f"http://127.0.0.1:5001/{PROJECT}/us-central1"
 
 def request(url, method="GET", data=None, token=None):
     headers = {"Content-Type": "application/json"}
@@ -39,8 +41,17 @@ def create_user():
     assert status == 200, f"Auth setup failed: {status}"
     return result["localId"], result["idToken"]
 
+def call_function(name, data, token=None):
+    return request(
+        f"{FUNCTIONS}/{name}",
+        "POST",
+        {"data": data},
+        token,
+    )
+
 uid_a, token_a = create_user()
 uid_b, token_b = create_user()
+uid_c, token_c = create_user()
 
 profile = f"{DB}/users/{uid_a}"
 task = f"{profile}/tasks/security-test"
@@ -70,6 +81,7 @@ tests = [
 ]
 
 passed = 0
+additional_checks = 0
 print("FocusNFlow - Firestore Security Tests")
 print("Environment: Local Firebase Emulator Suite\n")
 
@@ -80,5 +92,148 @@ for name, url, method, body, token, expected in tests:
     print(f"{'PASS' if success else 'FAIL'}: {name} "
           f"(expected {expected}, received {actual})")
 
-print(f"\nResult: {passed}/{len(tests)} tests passed")
-raise SystemExit(0 if passed == len(tests) else 1)
+group_id = uuid.uuid4().hex[:20]
+draft = {
+    "groupId": group_id,
+    "name": "Security Test Group",
+    "description": "Private membership contract test",
+    "subject": "Computer Science",
+    "maxMembers": 2,
+    "meetingLocation": None,
+    "meetingSchedule": None,
+}
+group = f"{DB}/studyGroups/{group_id}"
+member_a = f"{group}/members/{uid_a}"
+member_b = f"{group}/members/{uid_b}"
+private_session = f"{group}/focusSessions/security-session"
+
+def check(name, actual, expected):
+    global passed, additional_checks
+    additional_checks += 1
+    success = actual in expected if isinstance(expected, (tuple, set)) else actual == expected
+    passed += int(success)
+    print(f"{'PASS' if success else 'FAIL'}: {name} "
+          f"(expected {expected}, received {actual})")
+
+status, _ = call_function("createStudyGroup", draft)
+check("Unauthenticated user cannot create a group", status, (400, 401, 403))
+
+status, _ = call_function("createStudyGroup", draft, token_a)
+check("Creator creates group and membership atomically", status, 200)
+
+status, root = request(group, token=token_b)
+check("Authenticated nonmember can discover public group metadata", status, 200)
+check("Public group document omits member UID roster", "memberIds" not in root.get("fields", {}), True)
+check("Public group document omits profile information", "email" not in root.get("fields", {}), True)
+private_session_body = {"fields": {"title": {"stringValue": "Private timer"}}}
+status, _ = request(private_session, "PATCH", private_session_body, token="owner")
+check("Security fixture is seeded using emulator admin access", status, 200)
+status, _ = request(private_session, token=token_b)
+check("Nonmembers cannot read group-scoped feature data", status, 403)
+
+status, _ = request(group, token=None)
+check("Unauthenticated user cannot discover groups", status, 403)
+status, own_membership = request(member_a, token=token_a)
+check("Creator can read their own membership", status, 200)
+status, _ = request(member_a, token=token_b)
+check("Other users cannot read a member document", status, 403)
+status, _ = request(
+    f"{DB}/studyGroups/direct-create-{uuid.uuid4().hex[:12]}",
+    "PATCH",
+    {"fields": {"creatorId": {"stringValue": uid_b}}},
+    token_b,
+)
+check("Client cannot create a group document directly", status, 403)
+status, _ = request(f"{group}/members", token=token_a)
+check("Members cannot enumerate the group roster", status, 403)
+own_memberships_query = {
+    "structuredQuery": {
+        "from": [{"collectionId": "members", "allDescendants": True}],
+        "where": {"fieldFilter": {
+            "field": {"fieldPath": "userUid"},
+            "op": "EQUAL",
+            "value": {"stringValue": uid_a}
+        }}
+    }
+}
+status, _ = request(f"{DB}:runQuery", "POST", own_memberships_query, token_a)
+check("Authenticated membership lookup can query only the caller's records", status, 200)
+
+membership_body = {"fields": {
+    "userUid": {"stringValue": uid_b},
+    "joinedAt": {"timestampValue": "2026-12-11T20:00:00Z"}
+}}
+status, _ = request(member_b, "PATCH", membership_body, token_b)
+check("User cannot self-create a membership document", status, 403)
+status, _ = request(member_a, "PATCH", membership_body, token_a)
+check("User cannot update their membership fields directly", status, 403)
+status, _ = request(member_a, "DELETE", token=token_a)
+check("User cannot delete membership documents directly", status, 403)
+
+group_body = {"fields": {
+    "creatorId": {"stringValue": uid_b},
+    "memberCount": {"integerValue": "99"}
+}}
+status, _ = request(
+    group + "?updateMask.fieldPaths=creatorId&updateMask.fieldPaths=memberCount",
+    "PATCH",
+    group_body,
+    token_b,
+)
+check("Nonmember cannot change creator or privileged aggregate fields", status, 403)
+status, _ = request(group, "DELETE", token=token_b)
+check("Client cannot delete group documents", status, 403)
+
+status, _ = call_function("joinStudyGroup", {"groupId": group_id})
+check("Unauthenticated user cannot join a group", status, (400, 401, 403))
+status, _ = call_function("joinStudyGroup", {"groupId": group_id}, token_b)
+check("Member joins through the authenticated callable", status, 200)
+status, membership_b = request(member_b, token=token_b)
+check("Joined user can read their own membership", status, 200)
+status, _ = request(private_session, token=token_b)
+check("Current group members can read group-scoped feature data", status, 200)
+status, _ = call_function("joinStudyGroup", {"groupId": group_id}, token_b)
+check("Repeated join is idempotent", status, 200)
+status, refreshed_root = request(group, token=token_a)
+count = int(refreshed_root.get("fields", {}).get("memberCount", {}).get("integerValue", 0))
+check("Concurrent-safe membership count remains within capacity", count, 2)
+
+status, _ = call_function("leaveStudyGroup", {"groupId": group_id}, token_a)
+check("Creator cannot leave without ownership transfer", status, 400)
+status, _ = call_function("leaveStudyGroup", {"groupId": group_id}, token_b)
+check("Member leaves through the authenticated callable", status, 200)
+status, _ = request(member_b, token=token_b)
+check("Membership removal revokes the former member's document access", status, (403, 404))
+status, _ = request(private_session, token=token_b)
+check("Membership removal revokes future group-data access", status, 403)
+status, _ = call_function("leaveStudyGroup", {"groupId": group_id}, token_b)
+check("Repeated leave is rejected", status, 400)
+
+concurrent_group_id = uuid.uuid4().hex[:20]
+concurrent_draft = {
+    **draft,
+    "groupId": concurrent_group_id,
+    "name": "Capacity Transaction Test",
+    "maxMembers": 2,
+}
+status, _ = call_function("createStudyGroup", concurrent_draft, token_a)
+check("Capacity test group is created", status, 200)
+with ThreadPoolExecutor(max_workers=2) as executor:
+    joins = list(executor.map(
+        lambda token: call_function(
+            "joinStudyGroup", {"groupId": concurrent_group_id}, token
+        )[0],
+        [token_b, token_c],
+    ))
+check("Concurrent joins allow exactly one final seat", sorted(joins), [200, 429])
+status, concurrent_root = request(
+    f"{DB}/studyGroups/{concurrent_group_id}", token=token_a
+)
+concurrent_count = int(
+    concurrent_root.get("fields", {}).get("memberCount", {}).get("integerValue", 0)
+)
+check("Concurrent join transaction preserves the capacity boundary", concurrent_count, 2)
+
+total = len(tests) + additional_checks
+print(f"\nResult: {passed}/{total} tests passed")
+raise SystemExit(0 if passed == total else 1)
