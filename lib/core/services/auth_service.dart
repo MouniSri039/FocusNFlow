@@ -1,3 +1,5 @@
+import 'firebase_environment.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -28,6 +30,9 @@ class AuthService {
   }
 
   Future<void> signInWithGoogle() async {
+    if (FirebaseEnvironment.useEmulators) {
+      throw StateError('Use email/password in local demo mode.');
+    }
     if (kIsWeb) {
       await _auth.signInWithPopup(GoogleAuthProvider());
       return;

@@ -1,0 +1,16 @@
+FocusNFlow - Storage Security Tests
+Environment: Local Firebase Emulator Suite
+
+PASS: Owner uploads valid material (expected 200, received 200)
+PASS: Owner retrieves material (expected 200, received 200)
+PASS: Other user cannot retrieve material (expected 403, received 403)
+PASS: Unauthenticated retrieval denied (expected 403, received 403)
+PASS: Other user cannot upload (expected 403, received 403)
+PASS: Unauthenticated upload denied (expected 403, received 403)
+PASS: Invalid MIME type denied (expected 403, received 403)
+PASS: Oversized file denied (expected 403, received 403)
+PASS: Empty file denied (expected 403, received 403)
+PASS: Other user cannot delete material (expected 403, received 403)
+PASS: Owner deletes material (expected 204, received 204)
+
+Result: 11/11 tests passed
