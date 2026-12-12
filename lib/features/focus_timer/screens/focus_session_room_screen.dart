@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../study_groups/models/study_group.dart';
+import '../logic/focus_timer_state.dart';
 import '../models/focus_participant.dart';
-import '../models/focus_session.dart';
 import '../models/focus_session_snapshot.dart';
 import '../providers/focus_session_provider.dart';
+import '../widgets/focus_timer_display.dart';
 
 /// Read-only live view of one focus session.
 class FocusSessionRoomScreen extends StatefulWidget {
@@ -17,12 +18,14 @@ class FocusSessionRoomScreen extends StatefulWidget {
     required this.currentUserId,
     required this.provider,
     required this.initialSnapshot,
-  });
+    DateTime Function()? clock,
+  }) : clock = clock ?? DateTime.now;
 
   final StudyGroup group;
   final String currentUserId;
   final FocusSessionProvider provider;
   final FocusSessionSnapshot initialSnapshot;
+  final DateTime Function() clock;
 
   @override
   State<FocusSessionRoomScreen> createState() => _FocusSessionRoomScreenState();
@@ -33,11 +36,20 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen> {
   FocusSessionSnapshot? _snapshot;
   Object? _streamError;
   bool _isLoading = true;
+  Timer? _displayTicker;
 
   @override
   void initState() {
     super.initState();
     _subscribe();
+    _startDisplayTicker();
+  }
+
+  void _startDisplayTicker() {
+    _displayTicker?.cancel();
+    _displayTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -103,6 +115,7 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen> {
 
   @override
   void dispose() {
+    _displayTicker?.cancel();
     unawaited(_subscription?.cancel());
     super.dispose();
   }
@@ -128,17 +141,29 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen> {
                 unauthorized: _streamError is FocusSessionUnauthorizedException,
                 onRetry: _retry,
               )
-            : _RoomContent(group: widget.group, snapshot: snapshot),
+            : _RoomContent(
+                group: widget.group,
+                snapshot: snapshot,
+                timerState: calculateFocusTimerState(
+                  snapshot.session,
+                  now: widget.clock(),
+                ),
+              ),
       ),
     );
   }
 }
 
 class _RoomContent extends StatelessWidget {
-  const _RoomContent({required this.group, required this.snapshot});
+  const _RoomContent({
+    required this.group,
+    required this.snapshot,
+    required this.timerState,
+  });
 
   final StudyGroup group;
   final FocusSessionSnapshot snapshot;
+  final FocusTimerState timerState;
 
   @override
   Widget build(BuildContext context) {
@@ -163,6 +188,11 @@ class _RoomContent extends StatelessWidget {
               ?.copyWith(color: AppTheme.ink, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 18),
+        FocusTimerDisplay(
+          timerState: timerState,
+          sessionStatus: session.status,
+        ),
+        const SizedBox(height: 18),
         Card(
           color: Colors.white,
           elevation: 0,
@@ -182,16 +212,6 @@ class _RoomContent extends StatelessWidget {
                 _RoomDetail(
                   label: 'Break duration',
                   value: _durationLabel(session.breakDuration),
-                ),
-                _RoomDetail(
-                  label: 'Phase',
-                  value: _phaseLabel(session.phase),
-                  key: const ValueKey('focus-session-phase'),
-                ),
-                _RoomDetail(
-                  label: 'Status',
-                  value: _statusLabel(session.status),
-                  key: const ValueKey('focus-session-status'),
                 ),
                 _RoomDetail(
                   label: 'Participants',
@@ -346,22 +366,6 @@ class _SampleNotice extends StatelessWidget {
     ),
   );
 }
-
-String _phaseLabel(FocusSessionPhase phase) => switch (phase) {
-  FocusSessionPhase.waiting => 'Ready to focus',
-  FocusSessionPhase.focus => 'Focus',
-  FocusSessionPhase.breakTime => 'Break',
-  FocusSessionPhase.completed => 'Completed',
-  FocusSessionPhase.cancelled => 'Ended',
-};
-
-String _statusLabel(FocusSessionStatus status) => switch (status) {
-  FocusSessionStatus.waiting => 'Waiting for the creator to start',
-  FocusSessionStatus.running => 'Running',
-  FocusSessionStatus.paused => 'Paused',
-  FocusSessionStatus.completed => 'Session complete',
-  FocusSessionStatus.cancelled => 'Ended by the creator',
-};
 
 String _durationLabel(Duration duration) {
   final hours = duration.inHours;
