@@ -114,7 +114,11 @@ focus_creator_participant = f"{focus_session}/participants/{uid_a}"
 def check(name, actual, expected):
     global passed, additional_checks
     additional_checks += 1
-    success = actual in expected if isinstance(expected, (tuple, set)) else actual == expected
+    success = (
+        actual == expected
+        if isinstance(actual, tuple)
+        else actual in expected if isinstance(expected, (tuple, set)) else actual == expected
+    )
     passed += int(success)
     print(f"{'PASS' if success else 'FAIL'}: {name} "
           f"(expected {expected}, received {actual})")
@@ -165,6 +169,29 @@ status, focus_document = request(focus_session, token=token_a)
 check("Creator can read newly created focus session", status, 200)
 status, creator_participant = request(focus_creator_participant, token=token_a)
 check("Creator is added as first focus session participant", status, 200)
+timer_key = {"groupId": group_id, "sessionId": focus_session_id}
+status, _ = call_function("startFocusSession", {**timer_key, "expectedVersion": 0})
+check("Unauthenticated user cannot start a focus timer", status, (400, 401, 403))
+status, _ = call_function(
+    "startFocusSession", {**timer_key, "expectedVersion": 0}, token_a
+)
+check("Creator starts the focus timer through the callable", status, 200)
+status, started_timer = request(focus_session, token=token_a)
+started_fields = started_timer.get("fields", {})
+check(
+    "Timer start stores running focus state and increments version",
+    (
+        started_fields.get("status", {}).get("stringValue"),
+        started_fields.get("phase", {}).get("stringValue"),
+        int(started_fields.get("version", {}).get("integerValue", 0)),
+        "timestampValue" in started_fields.get("phaseStartedAt", {}),
+    ),
+    ("running", "focus", 1, True),
+)
+status, _ = call_function(
+    "pauseFocusSession", {**timer_key, "expectedVersion": 0}, token_a
+)
+check("Stale timer version is rejected", status, (400, 409))
 status, _ = request(focus_session, token=token_b)
 check("Nonmember cannot read focus session", status, 403)
 status, _ = request(focus_creator_participant, token=token_b)
@@ -247,6 +274,48 @@ status, _ = call_function("joinStudyGroup", {"groupId": group_id}, token_b)
 check("Member joins through the authenticated callable", status, 200)
 status, membership_b = request(member_b, token=token_b)
 check("Joined user can read their own membership", status, 200)
+status, _ = call_function(
+    "pauseFocusSession", {**timer_key, "expectedVersion": 1}, token_b
+)
+check("Noncreator group member cannot control the timer", status, 403)
+with ThreadPoolExecutor(max_workers=2) as executor:
+    pause_results = list(executor.map(
+        lambda _: call_function(
+            "pauseFocusSession", {**timer_key, "expectedVersion": 1}, token_a
+        )[0],
+        range(2),
+    ))
+check(
+    "Concurrent same-version pause controls apply exactly once",
+    (pause_results.count(200), len([code for code in pause_results if code in (400, 409)])),
+    (1, 1),
+)
+status, paused_timer = request(focus_session, token=token_a)
+paused_fields = paused_timer.get("fields", {})
+check(
+    "Paused state retains bounded remaining time and increments version once",
+    (
+        paused_fields.get("status", {}).get("stringValue"),
+        int(paused_fields.get("version", {}).get("integerValue", 0)),
+        int(paused_fields.get("pausedRemainingDurationMillis", {}).get("integerValue", 0)) > 0,
+    ),
+    ("paused", 2, True),
+)
+status, _ = call_function(
+    "resumeFocusSession", {**timer_key, "expectedVersion": 2}, token_a
+)
+check("Creator resumes the focus timer", status, 200)
+status, resumed_timer = request(focus_session, token=token_a)
+resumed_fields = resumed_timer.get("fields", {})
+check(
+    "Resume restores running state using a new server timestamp anchor",
+    (
+        resumed_fields.get("status", {}).get("stringValue"),
+        int(resumed_fields.get("version", {}).get("integerValue", 0)),
+        "timestampValue" in resumed_fields.get("phaseStartedAt", {}),
+    ),
+    ("running", 3, True),
+)
 with ThreadPoolExecutor(max_workers=2) as executor:
     focus_joins = list(executor.map(
         lambda _: call_function(

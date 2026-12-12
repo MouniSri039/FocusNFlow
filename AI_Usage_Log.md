@@ -24,3 +24,11 @@
 - **Rejected approaches:** Direct client writes, trusting requester identity in payloads, per-participant duplicate records, and including timer controls before Commit 4.
 - **Verification:** Functions tests: 22/22 passed. Full Flutter suite: 421 tests passed. Flutter analysis: no issues. Dart formatting: clean. Firestore/Auth/Functions Emulator security suite: 97/97 passed, including group-leave cleanup, concurrent group-leave/session-join races, client-write denial, and capacity tests. Node syntax checks, Python compile check, and `git diff --check`: passed.
 - **Human review:** The correction passed independent review with no blocking findings. The separate fix is ready for local commit; no push has been made.
+
+## Shared Focus Timer Milestone 4, Commit 4 â€” Versioned timer controls
+
+- **AI assistance:** Used for implementing authenticated transactional Start/Pause/Resume/End and synchronization callables, timestamp-based phase catch-up, tests, and verification.
+- **Accepted decisions:** Keep writes in callable Functions; derive actors from `request.auth.uid`; check active canonical Study Group membership and creator identity inside every transaction; use server-side timestamps and expected versions; retain the existing session document shape and client-write-denying rules.
+- **Rejected approaches:** Client timer-state writes, per-second Firestore writes, client-supplied time/identity, and replacing the existing timestamp-based transition model.
+- **Verification:** Functions unit tests: 28/28 passed. Full Flutter suite: 421 tests passed. Firestore/Auth/Functions Emulator security suite: 106/106 passed. `flutter analyze`: no issues. Dart formatting: 145 files checked, 0 changed. Node syntax checks, Python compile check, and `git diff --check`: passed.
+- **Human review:** Pending.

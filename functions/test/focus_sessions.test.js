@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { initializeApp, getApps } = require("firebase-admin/app");
+const { Timestamp } = require("firebase-admin/firestore");
 
 if (getApps().length === 0) initializeApp({ projectId: "focusnflow-functions-tests" });
 const { createFocusSessionHandlers } = require("../focus_sessions");
@@ -8,7 +9,7 @@ const { createFocusSessionHandlers } = require("../focus_sessions");
 const GROUP_ID = "groupabcdefghijklmno";
 const SESSION_ID = "sessionabcdefghijklm";
 
-function makeHarness({ maxMembers = 4 } = {}) {
+function makeHarness({ maxMembers = 4, initialTime = Date.parse("2026-12-12T12:30:00.000Z") } = {}) {
   const db = new FakeFirestore();
   db.seed(`studyGroups/${GROUP_ID}`, {
     creatorId: "creator",
@@ -21,11 +22,13 @@ function makeHarness({ maxMembers = 4 } = {}) {
       joinedAt: new Date("2026-12-12T12:00:00.000Z"),
     });
   }
+  let nowMillis = initialTime;
   const handlers = createFocusSessionHandlers({
     db,
     serverTimestamp: () => new Date("2026-12-12T12:30:00.000Z"),
+    clock: () => Timestamp.fromMillis(nowMillis),
   });
-  return { db, ...handlers };
+  return { db, ...handlers, setNow: (millis) => { nowMillis = millis; } };
 }
 
 function createData(overrides = {}) {
@@ -287,6 +290,156 @@ test("the last participant can leave and a current group member can take the sea
   );
 });
 
+test("creator controls start, pause, resume, and end with server timestamps", async () => {
+  const initial = Date.parse("2026-12-12T12:30:00.000Z");
+  const { db, setNow, createFocusSession, startFocusSession, pauseFocusSession,
+    resumeFocusSession, endFocusSession } = makeHarness({ initialTime: initial });
+  await createFocusSession(callable("creator", createData()));
+  await startFocusSession(callable("creator", {
+    groupId: GROUP_ID, sessionId: SESSION_ID, expectedVersion: 0,
+  }));
+  let session = db.read(`studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`);
+  assert.equal(session.status, "running");
+  assert.equal(session.phase, "focus");
+  assert.equal(session.phaseStartedAt.toMillis(), initial);
+  assert.equal(session.version, 1);
+
+  setNow(initial + 10_000);
+  await pauseFocusSession(callable("creator", {
+    groupId: GROUP_ID, sessionId: SESSION_ID, expectedVersion: 1,
+  }));
+  session = db.read(`studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`);
+  assert.equal(session.status, "paused");
+  assert.equal(session.pausedRemainingDurationMillis, 25 * 60 * 1000 - 10_000);
+  assert.equal(session.version, 2);
+
+  setNow(initial + 60_000);
+  await resumeFocusSession(callable("creator", {
+    groupId: GROUP_ID, sessionId: SESSION_ID, expectedVersion: 2,
+  }));
+  session = db.read(`studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`);
+  assert.equal(session.status, "running");
+  assert.equal(session.phaseStartedAt.toMillis(), initial + 60_000);
+  assert.equal(session.phaseDurationMillis, 25 * 60 * 1000 - 10_000);
+  assert.equal(session.version, 3);
+
+  await endFocusSession(callable("creator", {
+    groupId: GROUP_ID, sessionId: SESSION_ID, expectedVersion: 3,
+  }));
+  session = db.read(`studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`);
+  assert.equal(session.status, "cancelled");
+  assert.equal(session.phase, "cancelled");
+  assert.equal(session.version, 4);
+});
+
+test("timer controls enforce authentication, creator authorization, and expected versions", async () => {
+  const { createFocusSession, startFocusSession, pauseFocusSession } = makeHarness();
+  await createFocusSession(callable("creator", createData()));
+  const start = { groupId: GROUP_ID, sessionId: SESSION_ID, expectedVersion: 0 };
+  await assert.rejects(startFocusSession(callable(null, start)), codeIs("unauthenticated"));
+  await assert.rejects(startFocusSession(callable("member-1", start)), codeIs("permission-denied"));
+  await startFocusSession(callable("creator", start));
+  await assert.rejects(
+    pauseFocusSession(callable("creator", { ...start, expectedVersion: 0 })),
+    (error) => error.code === "aborted" && error.details.actualVersion === 1,
+  );
+  await assert.rejects(
+    pauseFocusSession(callable("creator", {
+      groupId: GROUP_ID, sessionId: SESSION_ID, expectedVersion: 1, clientTime: 0,
+    })),
+    codeIs("invalid-argument"),
+  );
+});
+
+test("synchronization catches up across repeated focus and break cycles without drift", async () => {
+  const initial = Date.parse("2026-12-12T12:30:00.000Z");
+  const { db, setNow, createFocusSession, startFocusSession, synchronizeFocusSession } =
+    makeHarness({ initialTime: initial });
+  const focus = 60_000;
+  const pause = 60_000;
+  await createFocusSession(callable("creator", createData({
+    focusDurationMillis: focus, breakDurationMillis: pause, repeatCycles: true,
+  })));
+  await startFocusSession(callable("creator", {
+    groupId: GROUP_ID, sessionId: SESSION_ID, expectedVersion: 0,
+  }));
+  setNow(initial + 5 * focus + 30_000);
+  await synchronizeFocusSession(callable("member-1", {
+    groupId: GROUP_ID, sessionId: SESSION_ID,
+  }));
+  const session = db.read(`studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`);
+  assert.equal(session.phase, "breakTime");
+  assert.equal(session.cycleCount, 3);
+  assert.equal(session.phaseStartedAt.toMillis(), initial + 5 * focus);
+  assert.equal(session.version, 2);
+});
+
+test("exact phase boundaries transition and nonrepeating sessions complete after break", async () => {
+  const initial = Date.parse("2026-12-12T12:30:00.000Z");
+  const { db, setNow, createFocusSession, startFocusSession, synchronizeFocusSession } =
+    makeHarness({ initialTime: initial });
+  await createFocusSession(callable("creator", createData({
+    focusDurationMillis: 60_000, breakDurationMillis: 60_000, repeatCycles: false,
+  })));
+  await startFocusSession(callable("creator", {
+    groupId: GROUP_ID, sessionId: SESSION_ID, expectedVersion: 0,
+  }));
+  setNow(initial + 60_000);
+  await synchronizeFocusSession(callable("member-1", { groupId: GROUP_ID, sessionId: SESSION_ID }));
+  let session = db.read(`studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`);
+  assert.equal(session.phase, "breakTime");
+  assert.equal(session.phaseStartedAt.toMillis(), initial + 60_000);
+  setNow(initial + 120_000);
+  await synchronizeFocusSession(callable("member-1", { groupId: GROUP_ID, sessionId: SESSION_ID }));
+  session = db.read(`studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`);
+  assert.equal(session.status, "completed");
+  assert.equal(session.phase, "completed");
+  assert.equal(session.version, 3);
+});
+
+test("a control that discovers a crossed phase persists synchronization and rejects stale control", async () => {
+  const initial = Date.parse("2026-12-12T12:30:00.000Z");
+  const { db, setNow, createFocusSession, startFocusSession, pauseFocusSession } =
+    makeHarness({ initialTime: initial });
+  await createFocusSession(callable("creator", createData({
+    focusDurationMillis: 60_000,
+  })));
+  await startFocusSession(callable("creator", {
+    groupId: GROUP_ID, sessionId: SESSION_ID, expectedVersion: 0,
+  }));
+  setNow(initial + 60_000);
+  await assert.rejects(
+    pauseFocusSession(callable("creator", {
+      groupId: GROUP_ID, sessionId: SESSION_ID, expectedVersion: 1,
+    })),
+    (error) => error.code === "aborted" && error.details.actualVersion === 2,
+  );
+  const session = db.read(`studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`);
+  assert.equal(session.phase, "breakTime");
+  assert.equal(session.version, 2);
+});
+
+test("concurrent controls using the same version apply at most one operation", async () => {
+  const { db, createFocusSession, startFocusSession, pauseFocusSession } = makeHarness();
+  await createFocusSession(callable("creator", createData()));
+  const start = callable("creator", {
+    groupId: GROUP_ID, sessionId: SESSION_ID, expectedVersion: 0,
+  });
+  const results = await Promise.allSettled([startFocusSession(start), startFocusSession(start)]);
+  assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
+  const rejected = results.find((result) => result.status === "rejected");
+  assert.equal(rejected.reason.code, "aborted");
+  const session = db.read(`studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`);
+  assert.equal(session.version, 1);
+  assert.equal(session.status, "running");
+  await assert.rejects(
+    pauseFocusSession(callable("member-1", {
+      groupId: GROUP_ID, sessionId: SESSION_ID, expectedVersion: 1,
+    })),
+    codeIs("permission-denied"),
+  );
+});
+
 class FakeFirestore {
   constructor() {
     this.documents = new Map();
@@ -298,19 +451,19 @@ class FakeFirestore {
   }
 
   seed(path, data) {
-    this.documents.set(path, structuredClone(data));
+    this.documents.set(path, cloneData(data));
   }
 
   read(path) {
     const value = this.documents.get(path);
-    return value == null ? null : structuredClone(value);
+    return value == null ? null : cloneData(value);
   }
 
   list(collectionPath) {
     const prefix = `${collectionPath}/`;
     return [...this.documents.entries()]
       .filter(([path]) => path.startsWith(prefix) && !path.slice(prefix.length).includes("/"))
-      .map(([, data]) => structuredClone(data));
+      .map(([, data]) => cloneData(data));
   }
 
   updateDirect(path, fields) {
@@ -336,9 +489,9 @@ class FakeFirestore {
           throw new Error(`Document does not exist: ${path}`);
         }
         if (write.type === "update") {
-          this.documents.set(path, { ...this.documents.get(path), ...structuredClone(write.data) });
+          this.documents.set(path, { ...this.documents.get(path), ...cloneData(write.data) });
         } else {
-          this.documents.set(path, structuredClone(write.data));
+          this.documents.set(path, cloneData(write.data));
         }
       }
       return result;
@@ -375,10 +528,20 @@ class FakeSnapshot {
   constructor(path, data) {
     this.ref = { path };
     this.exists = data != null;
-    this.value = data == null ? null : structuredClone(data);
+    this.value = data == null ? null : cloneData(data);
   }
 
   data() {
-    return this.value == null ? undefined : structuredClone(this.value);
+    return this.value == null ? undefined : cloneData(this.value);
   }
+}
+
+function cloneData(value) {
+  if (value instanceof Timestamp) return Timestamp.fromMillis(value.toMillis());
+  if (value instanceof Date) return new Date(value.getTime());
+  if (Array.isArray(value)) return value.map(cloneData);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, cloneData(item)]));
+  }
+  return value;
 }

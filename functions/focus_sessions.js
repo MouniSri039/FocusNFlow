@@ -1,4 +1,4 @@
-const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+const { getFirestore, FieldValue, Timestamp } = require("firebase-admin/firestore");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { validRequestId } = require("./study_group_contract");
 
@@ -164,7 +164,11 @@ function sameCreateRequest(existing, draft, uid) {
     existing.repeatCycles === draft.repeatCycles;
 }
 
-function createFocusSessionHandlers({ db, serverTimestamp = () => FieldValue.serverTimestamp() }) {
+function createFocusSessionHandlers({
+  db,
+  serverTimestamp = () => FieldValue.serverTimestamp(),
+  clock = () => Timestamp.now(),
+}) {
   async function createFocusSession(request) {
     const uid = authenticatedUid(request);
     const draft = normalizeCreateData(request.data);
@@ -355,7 +359,288 @@ function createFocusSessionHandlers({ db, serverTimestamp = () => FieldValue.ser
     });
   }
 
-  return { createFocusSession, joinFocusSession, leaveFocusSession };
+  async function controlFocusSession(request, action) {
+    const uid = authenticatedUid(request);
+    exactObject(
+      request.data,
+      ["groupId", "sessionId", "expectedVersion"],
+      `Focus session ${action}`,
+    );
+    const { groupId, sessionId } = normalizeSessionKeyData(
+      { groupId: request.data.groupId, sessionId: request.data.sessionId },
+      action,
+    );
+    const expectedVersion = request.data.expectedVersion;
+    if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 0) {
+      throw new HttpsError("invalid-argument", "expectedVersion must be a nonnegative integer.");
+    }
+    const { groupRef, groupMemberRef } = groupReferences(db, groupId, uid);
+    const sessionRef = groupRef.collection("focusSessions").doc(sessionId);
+    const outcome = await db.runTransaction(async (transaction) => {
+      const groupSnapshot = await transaction.get(groupRef);
+      const memberSnapshot = await transaction.get(groupMemberRef);
+      const sessionSnapshot = await transaction.get(sessionRef);
+      requireGroupAndMember(groupSnapshot, memberSnapshot, groupId);
+      if (!sessionSnapshot.exists) {
+        throw new HttpsError("not-found", "Focus session not found.");
+      }
+      const session = sessionSnapshot.data();
+      if (session.groupId !== groupId || session.sessionId !== sessionId) {
+        throw new HttpsError("data-loss", "Focus session path is inconsistent.");
+      }
+      if (session.creatorUid !== uid) {
+        throw new HttpsError(
+          "permission-denied",
+          "Only the focus session creator may control its timer.",
+          { reason: "creator-only" },
+        );
+      }
+      if (!Number.isSafeInteger(session.version) || session.version < 0) {
+        throw new HttpsError("failed-precondition", "Focus session version is invalid.");
+      }
+      validateTimerDocument(session);
+
+      const now = clock();
+      const nowMillis = now.toMillis();
+      const synchronized = advanceSession(session, now, nowMillis);
+      if (synchronized != null) {
+        transaction.update(sessionRef, synchronized);
+        return { stale: true, actualVersion: synchronized.version };
+      }
+      if (session.version !== expectedVersion) {
+        return { stale: true, actualVersion: session.version };
+      }
+
+      const update = controlFields(session, action, now, nowMillis);
+      transaction.update(sessionRef, update);
+      return { stale: false, result: { groupId, sessionId, version: update.version } };
+    });
+    if (outcome.stale) {
+      throw new HttpsError(
+        "aborted",
+        "Focus session changed. Refresh its current state before retrying.",
+        { reason: "stale-version", expectedVersion, actualVersion: outcome.actualVersion },
+      );
+    }
+    return outcome.result;
+  }
+
+  async function startFocusSession(request) {
+    return controlFocusSession(request, "start");
+  }
+
+  async function pauseFocusSession(request) {
+    return controlFocusSession(request, "pause");
+  }
+
+  async function resumeFocusSession(request) {
+    return controlFocusSession(request, "resume");
+  }
+
+  async function endFocusSession(request) {
+    return controlFocusSession(request, "end");
+  }
+
+  async function synchronizeFocusSession(request) {
+    const uid = authenticatedUid(request);
+    const { groupId, sessionId } = normalizeSessionKeyData(request.data, "synchronize");
+    const { groupRef, groupMemberRef } = groupReferences(db, groupId, uid);
+    const sessionRef = groupRef.collection("focusSessions").doc(sessionId);
+    return db.runTransaction(async (transaction) => {
+      const groupSnapshot = await transaction.get(groupRef);
+      const memberSnapshot = await transaction.get(groupMemberRef);
+      const sessionSnapshot = await transaction.get(sessionRef);
+      requireGroupAndMember(groupSnapshot, memberSnapshot, groupId);
+      if (!sessionSnapshot.exists) {
+        throw new HttpsError("not-found", "Focus session not found.");
+      }
+      const session = sessionSnapshot.data();
+      if (session.groupId !== groupId || session.sessionId !== sessionId) {
+        throw new HttpsError("data-loss", "Focus session path is inconsistent.");
+      }
+      validateTimerDocument(session);
+      const now = clock();
+      const update = advanceSession(session, now, now.toMillis());
+      if (update != null) transaction.update(sessionRef, update);
+      return { groupId, sessionId, version: update?.version ?? session.version };
+    });
+  }
+
+  return {
+    createFocusSession,
+    joinFocusSession,
+    leaveFocusSession,
+    startFocusSession,
+    pauseFocusSession,
+    resumeFocusSession,
+    endFocusSession,
+    synchronizeFocusSession,
+  };
+}
+
+function advanceSession(session, now, nowMillis) {
+  if (session.status !== "running") return null;
+  if (
+    !Number.isSafeInteger(session.phaseDurationMillis) ||
+    session.phaseDurationMillis <= 0 ||
+    !(session.phaseStartedAt instanceof Timestamp)
+  ) {
+    throw new HttpsError("failed-precondition", "Focus timer anchors are invalid.");
+  }
+  let phase = session.phase;
+  let phaseStartedAtMillis = session.phaseStartedAt.toMillis();
+  let phaseDurationMillis = session.phaseDurationMillis;
+  let cycleCount = session.cycleCount;
+  let elapsed = Math.max(0, nowMillis - phaseStartedAtMillis);
+
+  while (elapsed >= phaseDurationMillis) {
+    elapsed -= phaseDurationMillis;
+    phaseStartedAtMillis += phaseDurationMillis;
+    if (phase === "focus") {
+      phase = "breakTime";
+      phaseDurationMillis = session.breakDurationMillis;
+      continue;
+    }
+    if (phase === "breakTime") {
+      if (!session.repeatCycles) {
+        return {
+          status: "completed",
+          phase: "completed",
+          phaseStartedAt: null,
+          phaseDurationMillis: null,
+          pausedRemainingDurationMillis: null,
+          cycleCount,
+          updatedAt: now,
+          version: session.version + 1,
+        };
+      }
+      phase = "focus";
+      phaseDurationMillis = session.focusDurationMillis;
+      cycleCount++;
+      const cycleDurationMillis =
+        session.focusDurationMillis + session.breakDurationMillis;
+      if (elapsed >= cycleDurationMillis) {
+        const skippedCycles = Math.floor(elapsed / cycleDurationMillis);
+        const skippedDurationMillis = skippedCycles * cycleDurationMillis;
+        elapsed -= skippedDurationMillis;
+        phaseStartedAtMillis += skippedDurationMillis;
+        cycleCount += skippedCycles;
+      }
+      continue;
+    }
+    throw new HttpsError("failed-precondition", "Focus timer phase is invalid.");
+  }
+
+  const unchanged =
+    phase === session.phase &&
+    phaseStartedAtMillis === session.phaseStartedAt.toMillis() &&
+    cycleCount === session.cycleCount;
+  if (unchanged) return null;
+  return {
+    phase,
+    phaseStartedAt: Timestamp.fromMillis(phaseStartedAtMillis),
+    phaseDurationMillis,
+    pausedRemainingDurationMillis: null,
+    cycleCount,
+    updatedAt: now,
+    version: session.version + 1,
+  };
+}
+
+function validateTimerDocument(session) {
+  if (
+    !Number.isSafeInteger(session.focusDurationMillis) ||
+    session.focusDurationMillis < MIN_FOCUS_MILLIS ||
+    session.focusDurationMillis > MAX_FOCUS_MILLIS ||
+    !Number.isSafeInteger(session.breakDurationMillis) ||
+    session.breakDurationMillis < MIN_BREAK_MILLIS ||
+    session.breakDurationMillis > MAX_BREAK_MILLIS ||
+    typeof session.repeatCycles !== "boolean" ||
+    !Number.isSafeInteger(session.cycleCount) ||
+    session.cycleCount < 0 ||
+    !["waiting", "running", "paused", "completed", "cancelled"].includes(session.status) ||
+    !["waiting", "focus", "breakTime", "completed", "cancelled"].includes(session.phase)
+  ) {
+    throw new HttpsError("failed-precondition", "Focus timer state is invalid.");
+  }
+  if (session.status === "running" &&
+      (!(session.phaseStartedAt instanceof Timestamp) ||
+       !Number.isSafeInteger(session.phaseDurationMillis) ||
+       session.phaseDurationMillis <= 0 ||
+       !["focus", "breakTime"].includes(session.phase))) {
+    throw new HttpsError("failed-precondition", "Focus timer anchors are invalid.");
+  }
+  if (session.status === "paused" &&
+      (!Number.isSafeInteger(session.pausedRemainingDurationMillis) ||
+       session.pausedRemainingDurationMillis <= 0 ||
+       !["focus", "breakTime"].includes(session.phase))) {
+    throw new HttpsError("failed-precondition", "Paused timer state is invalid.");
+  }
+}
+
+function controlFields(session, action, now, nowMillis) {
+  const base = { updatedAt: now, version: session.version + 1 };
+  switch (action) {
+    case "start":
+      if (session.status !== "waiting" || session.phase !== "waiting") break;
+      return {
+        ...base,
+        status: "running",
+        phase: "focus",
+        phaseStartedAt: now,
+        phaseDurationMillis: session.focusDurationMillis,
+        pausedRemainingDurationMillis: null,
+        cycleCount: 1,
+      };
+    case "pause":
+      if (session.status !== "running" || !["focus", "breakTime"].includes(session.phase)) break;
+      if (
+        !(session.phaseStartedAt instanceof Timestamp) ||
+        !Number.isSafeInteger(session.phaseDurationMillis)
+      ) {
+        throw new HttpsError("failed-precondition", "Focus timer anchors are invalid.");
+      }
+      return {
+        ...base,
+        status: "paused",
+        pausedRemainingDurationMillis: Math.max(
+          0,
+          session.phaseStartedAt.toMillis() + session.phaseDurationMillis - nowMillis,
+        ),
+      };
+    case "resume":
+      if (session.status !== "paused" || !["focus", "breakTime"].includes(session.phase)) break;
+      if (
+        !Number.isSafeInteger(session.pausedRemainingDurationMillis) ||
+        session.pausedRemainingDurationMillis <= 0
+      ) {
+        throw new HttpsError("failed-precondition", "Paused timer duration is invalid.");
+      }
+      return {
+        ...base,
+        status: "running",
+        phaseStartedAt: now,
+        phaseDurationMillis: session.pausedRemainingDurationMillis,
+        pausedRemainingDurationMillis: null,
+      };
+    case "end":
+      if (!["waiting", "running", "paused"].includes(session.status)) break;
+      return {
+        ...base,
+        status: "cancelled",
+        phase: "cancelled",
+        phaseStartedAt: null,
+        phaseDurationMillis: null,
+        pausedRemainingDurationMillis: null,
+      };
+    default:
+      throw new HttpsError("invalid-argument", "Unsupported timer operation.");
+  }
+  throw new HttpsError(
+    "failed-precondition",
+    `Cannot ${action} a focus session in its current state.`,
+    { reason: "invalid-transition" },
+  );
 }
 
 const handlers = createFocusSessionHandlers({ db: getFirestore() });
@@ -370,5 +655,25 @@ exports.joinFocusSession = onCall(
 exports.leaveFocusSession = onCall(
   { region: "us-central1", maxInstances: 5 },
   handlers.leaveFocusSession,
+);
+exports.startFocusSession = onCall(
+  { region: "us-central1", maxInstances: 5 },
+  handlers.startFocusSession,
+);
+exports.pauseFocusSession = onCall(
+  { region: "us-central1", maxInstances: 5 },
+  handlers.pauseFocusSession,
+);
+exports.resumeFocusSession = onCall(
+  { region: "us-central1", maxInstances: 5 },
+  handlers.resumeFocusSession,
+);
+exports.endFocusSession = onCall(
+  { region: "us-central1", maxInstances: 5 },
+  handlers.endFocusSession,
+);
+exports.synchronizeFocusSession = onCall(
+  { region: "us-central1", maxInstances: 5 },
+  handlers.synchronizeFocusSession,
 );
 exports.createFocusSessionHandlers = createFocusSessionHandlers;
