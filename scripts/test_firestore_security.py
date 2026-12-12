@@ -106,6 +106,7 @@ group = f"{DB}/studyGroups/{group_id}"
 member_a = f"{group}/members/{uid_a}"
 member_b = f"{group}/members/{uid_b}"
 private_session = f"{group}/focusSessions/security-session"
+private_participant = f"{private_session}/participants/{uid_a}"
 
 def check(name, actual, expected):
     global passed, additional_checks
@@ -128,8 +129,19 @@ check("Public group document omits profile information", "email" not in root.get
 private_session_body = {"fields": {"title": {"stringValue": "Private timer"}}}
 status, _ = request(private_session, "PATCH", private_session_body, token="owner")
 check("Security fixture is seeded using emulator admin access", status, 200)
+participant_body = {"fields": {
+    "userUid": {"stringValue": uid_a},
+    "joinedAt": {"timestampValue": "2026-12-11T20:00:00Z"},
+    "leftAt": {"nullValue": None},
+    "presence": {"stringValue": "online"},
+    "lastSeenAt": {"timestampValue": "2026-12-11T20:00:00Z"}
+}}
+status, _ = request(private_participant, "PATCH", participant_body, token="owner")
+check("Participant fixture is seeded using emulator admin access", status, 200)
 status, _ = request(private_session, token=token_b)
 check("Nonmembers cannot read group-scoped feature data", status, 403)
+status, _ = request(private_participant, token=token_b)
+check("Nonmembers cannot read session participant data", status, 403)
 
 status, _ = request(group, token=None)
 check("Unauthenticated user cannot discover groups", status, 403)
@@ -192,6 +204,8 @@ status, membership_b = request(member_b, token=token_b)
 check("Joined user can read their own membership", status, 200)
 status, _ = request(private_session, token=token_b)
 check("Current group members can read group-scoped feature data", status, 200)
+status, _ = request(private_participant, token=token_b)
+check("Current group members can read session participant data", status, 200)
 status, _ = call_function("joinStudyGroup", {"groupId": group_id}, token_b)
 check("Repeated join is idempotent", status, 200)
 status, refreshed_root = request(group, token=token_a)
@@ -206,6 +220,8 @@ status, _ = request(member_b, token=token_b)
 check("Membership removal revokes the former member's document access", status, (403, 404))
 status, _ = request(private_session, token=token_b)
 check("Membership removal revokes future group-data access", status, 403)
+status, _ = request(private_participant, token=token_b)
+check("Membership removal revokes participant data access", status, 403)
 status, _ = call_function("leaveStudyGroup", {"groupId": group_id}, token_b)
 check("Repeated leave is rejected", status, 400)
 

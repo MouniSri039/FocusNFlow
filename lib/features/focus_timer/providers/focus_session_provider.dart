@@ -1,9 +1,9 @@
 import '../models/focus_session_draft.dart';
 import '../models/focus_session_snapshot.dart';
 
-/// Accesses shared focus sessions. Implementations must authorize every call
-/// against current Study Group membership and creator/participant identity.
-abstract interface class FocusSessionProvider {
+/// Read-only session access. Firestore reads can be implemented separately
+/// from callable-backed session mutations without placeholder write methods.
+abstract interface class FocusSessionReader {
   Stream<List<FocusSessionSnapshot>> watchSessions(
     String groupId, {
     required String userUid,
@@ -14,7 +14,11 @@ abstract interface class FocusSessionProvider {
     String sessionId, {
     required String userUid,
   });
+}
 
+/// Accesses shared focus sessions. Implementations must authorize every call
+/// against current Study Group membership and creator/participant identity.
+abstract interface class FocusSessionProvider implements FocusSessionReader {
   Future<FocusSessionSnapshot> createSession(
     FocusSessionDraft draft, {
     required String userUid,
@@ -74,6 +78,13 @@ abstract interface class FocusSessionProvider {
     String sessionId, {
     required String userUid,
   });
+}
+
+class FocusSessionAuthenticationException implements Exception {
+  const FocusSessionAuthenticationException();
+
+  @override
+  String toString() => 'Sign in to access group focus sessions.';
 }
 
 class FocusSessionGroupNotFoundException implements Exception {

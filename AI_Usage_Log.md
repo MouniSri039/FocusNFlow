@@ -6,4 +6,12 @@
 - **Accepted decisions:** Keep `StudyGroupProvider` as the feature boundary; add a Firestore-backed implementation; keep `SampleStudyGroupProvider` for demos/tests; store public group metadata separately from private per-user membership documents; perform create/join/leave through authenticated callable Functions; use transactions for capacity and member-count updates.
 - **Rejected approaches:** Direct client writes to group or membership documents; exposing the full member UID roster to group discoverers; modifying Focus Timer persistence in this commit.
 - **Verification:** Flutter full suite: 405 tests passed. `flutter analyze`: no issues. Dart formatting: clean. Firestore/Auth/Functions emulator security suite: 45/45 passed. Functions unit tests: 5/5 passed. Node syntax checks, Python compile check, and `git diff --check`: passed.
-- **Human review:** Implementation is staged for review; no commit or push was made.
+- **Human review:** Reviewed, committed as `6e08744450d14be8a12d0572c8c045db6473ec22`, and pushed to the feature branch.
+
+## Shared Focus Timer Milestone 4, Commit 2 — Firestore session mapping and reads
+
+- **AI assistance:** Used for inspecting the timer API, designing the Firestore read mapping, implementing the read-only provider, and adding mapper/provider/security tests.
+- **Accepted decisions:** Keep the existing timestamp-based `FocusSession` model; split a read-only `FocusSessionReader` from mutation methods so this commit does not ship placeholder writes; store session documents under the canonical group path and participants in a nested subcollection; verify the caller UID and current Study Group membership before subscribing; rely on existing Firestore rules for continuing stream authorization.
+- **Rejected approaches:** Client-side session writes, permission-rule relaxations, trusting a caller-supplied UID without matching Firebase Auth, and implementing create/join/leave or timer controls in this increment.
+- **Verification:** Full Flutter suite: 421 tests passed. `flutter analyze`: no issues. Dart formatting: clean. Firestore/Auth/Functions Emulator security suite: 49/49 passed. Functions unit tests: 5/5 passed. Node syntax checks, Python compile check, and `git diff --check`: passed.
+- **Human review:** Staged and committed locally for independent review; not pushed.
