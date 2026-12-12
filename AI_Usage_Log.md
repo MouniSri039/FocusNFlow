@@ -15,3 +15,11 @@
 - **Rejected approaches:** Client-side session writes, permission-rule relaxations, trusting a caller-supplied UID without matching Firebase Auth, and implementing create/join/leave or timer controls in this increment.
 - **Verification:** Full Flutter suite: 421 tests passed. `flutter analyze`: no issues. Dart formatting: clean. Firestore/Auth/Functions Emulator security suite: 49/49 passed. Functions unit tests: 5/5 passed. Node syntax checks, Python compile check, and `git diff --check`: passed.
 - **Human review:** Staged and committed locally for independent review; not pushed.
+
+## Shared Focus Timer Milestone 4, Commit 3 — Authorized session membership Functions
+
+- **AI assistance:** Used for inspecting the existing callable/transaction architecture, implementing authenticated Focus Session create/join/leave handlers, and adding transaction and emulator security coverage.
+- **Accepted decisions:** Derive actor UID only from callable authentication; require active canonical Study Group membership on every mutation; create the creator participant atomically with the session; serialize participant count changes by updating the session document transactionally; keep client Firestore writes denied.
+- **Rejected approaches:** Direct client writes, trusting requester identity in payloads, per-participant duplicate records, and including timer controls before Commit 4.
+- **Verification:** Functions tests: 16/16 passed. Full Flutter suite: 421 tests passed. Flutter analysis: no issues. Dart formatting: clean. Firestore/Auth/Functions Emulator security suite: 74/74 passed, including callable authorization, client-write denial, and concurrent capacity tests. Node syntax checks, Python compile check, and `git diff --check`: passed.
+- **Human review:** Prepared as a local commit for independent review; not pushed.

@@ -107,6 +107,9 @@ member_a = f"{group}/members/{uid_a}"
 member_b = f"{group}/members/{uid_b}"
 private_session = f"{group}/focusSessions/security-session"
 private_participant = f"{private_session}/participants/{uid_a}"
+focus_session_id = uuid.uuid4().hex[:20]
+focus_session = f"{group}/focusSessions/{focus_session_id}"
+focus_creator_participant = f"{focus_session}/participants/{uid_a}"
 
 def check(name, actual, expected):
     global passed, additional_checks
@@ -138,6 +141,48 @@ participant_body = {"fields": {
 }}
 status, _ = request(private_participant, "PATCH", participant_body, token="owner")
 check("Participant fixture is seeded using emulator admin access", status, 200)
+focus_session_draft = {
+    "groupId": group_id,
+    "sessionId": focus_session_id,
+    "name": "  Emulator focus test  ",
+    "focusDurationMillis": 25 * 60 * 1000,
+    "breakDurationMillis": 5 * 60 * 1000,
+    "repeatCycles": True,
+}
+status, _ = call_function("createFocusSession", focus_session_draft)
+check("Unauthenticated user cannot create a focus session", status, (400, 401, 403))
+status, _ = call_function("createFocusSession", focus_session_draft, token_b)
+check("Nonmember cannot create a focus session", status, 403)
+status, _ = call_function(
+    "joinFocusSession",
+    {"groupId": group_id, "sessionId": focus_session_id},
+    token_b,
+)
+check("Nonmember cannot join a focus session", status, 403)
+status, _ = call_function("createFocusSession", focus_session_draft, token_a)
+check("Group member creates focus session through callable", status, 200)
+status, focus_document = request(focus_session, token=token_a)
+check("Creator can read newly created focus session", status, 200)
+status, creator_participant = request(focus_creator_participant, token=token_a)
+check("Creator is added as first focus session participant", status, 200)
+status, _ = request(focus_session, token=token_b)
+check("Nonmember cannot read focus session", status, 403)
+status, _ = request(focus_creator_participant, token=token_b)
+check("Nonmember cannot read focus session participant", status, 403)
+status, _ = request(
+    focus_session,
+    "PATCH",
+    {"fields": {"status": {"stringValue": "completed"}}},
+    token=token_a,
+)
+check("Client cannot directly modify focus session state", status, 403)
+status, _ = request(
+    focus_creator_participant,
+    "PATCH",
+    participant_body,
+    token=token_a,
+)
+check("Client cannot directly modify focus session participants", status, 403)
 status, _ = request(private_session, token=token_b)
 check("Nonmembers cannot read group-scoped feature data", status, 403)
 status, _ = request(private_participant, token=token_b)
@@ -202,6 +247,55 @@ status, _ = call_function("joinStudyGroup", {"groupId": group_id}, token_b)
 check("Member joins through the authenticated callable", status, 200)
 status, membership_b = request(member_b, token=token_b)
 check("Joined user can read their own membership", status, 200)
+with ThreadPoolExecutor(max_workers=2) as executor:
+    focus_joins = list(executor.map(
+        lambda _: call_function(
+            "joinFocusSession",
+            {"groupId": group_id, "sessionId": focus_session_id},
+            token_b,
+        )[0],
+        range(2),
+    ))
+check("Group member joins focus session through callable", focus_joins, [200, 200])
+status, focus_joined = request(focus_session, token=token_b)
+participant_count = int(
+    focus_joined.get("fields", {}).get("participantCount", {}).get("integerValue", 0)
+)
+check("Session participant count updates after join", participant_count, 2)
+status, _ = call_function(
+    "joinFocusSession",
+    {"groupId": group_id, "sessionId": focus_session_id},
+    token_b,
+)
+check("Repeated focus session join is idempotent", status, 200)
+status, focus_joined = request(focus_session, token=token_b)
+participant_count = int(
+    focus_joined.get("fields", {}).get("participantCount", {}).get("integerValue", 0)
+)
+check("Repeated join does not double-count participant", participant_count, 2)
+status, _ = call_function(
+    "leaveFocusSession",
+    {"groupId": group_id, "sessionId": focus_session_id},
+    token_b,
+)
+check("Group member leaves focus session through callable", status, 200)
+status, left_participant = request(
+    f"{focus_session}/participants/{uid_b}",
+    token=token_b,
+)
+left_fields = left_participant.get("fields", {})
+check("Leaving preserves participant history", "leftAt" in left_fields, True)
+check(
+    "Leaving marks participant offline",
+    left_fields.get("presence", {}).get("stringValue"),
+    "offline",
+)
+status, _ = call_function(
+    "leaveFocusSession",
+    {"groupId": group_id, "sessionId": focus_session_id},
+    token_b,
+)
+check("Repeated focus session leave is rejected", status, 400)
 status, _ = request(private_session, token=token_b)
 check("Current group members can read group-scoped feature data", status, 200)
 status, _ = request(private_participant, token=token_b)
@@ -249,6 +343,68 @@ concurrent_count = int(
     concurrent_root.get("fields", {}).get("memberCount", {}).get("integerValue", 0)
 )
 check("Concurrent join transaction preserves the capacity boundary", concurrent_count, 2)
+
+focus_capacity_group_id = uuid.uuid4().hex[:20]
+focus_capacity_draft = {
+    **draft,
+    "groupId": focus_capacity_group_id,
+    "name": "Focus Session Capacity Test",
+    "maxMembers": 3,
+}
+focus_capacity_group = f"{DB}/studyGroups/{focus_capacity_group_id}"
+status, _ = call_function("createStudyGroup", focus_capacity_draft, token_a)
+check("Focus capacity test group is created", status, 200)
+for token in (token_b, token_c):
+    status, _ = call_function(
+        "joinStudyGroup",
+        {"groupId": focus_capacity_group_id},
+        token,
+    )
+    check("Focus capacity test member joins group", status, 200)
+
+focus_capacity_session_id = uuid.uuid4().hex[:20]
+focus_capacity_session = (
+    f"{focus_capacity_group}/focusSessions/{focus_capacity_session_id}"
+)
+status, _ = call_function(
+    "createFocusSession",
+    {
+        **focus_session_draft,
+        "groupId": focus_capacity_group_id,
+        "sessionId": focus_capacity_session_id,
+    },
+    token_a,
+)
+check("Focus capacity test session is created", status, 200)
+status, _ = request(
+    focus_capacity_session + "?updateMask.fieldPaths=participantLimit",
+    "PATCH",
+    {"fields": {"participantLimit": {"integerValue": "2"}}},
+    token="owner",
+)
+check("Admin prepares focus session final-seat race", status, 200)
+with ThreadPoolExecutor(max_workers=2) as executor:
+    focus_capacity_joins = list(executor.map(
+        lambda token: call_function(
+            "joinFocusSession",
+            {
+                "groupId": focus_capacity_group_id,
+                "sessionId": focus_capacity_session_id,
+            },
+            token,
+        )[0],
+        (token_b, token_c),
+    ))
+check(
+    "Concurrent focus session joins allow one final seat",
+    sorted(focus_capacity_joins),
+    [200, 429],
+)
+status, focus_capacity_result = request(focus_capacity_session, token=token_a)
+focus_count = int(
+    focus_capacity_result.get("fields", {}).get("participantCount", {}).get("integerValue", 0)
+)
+check("Concurrent focus joins preserve participant capacity", focus_count, 2)
 
 total = len(tests) + additional_checks
 print(f"\nResult: {passed}/{total} tests passed")
