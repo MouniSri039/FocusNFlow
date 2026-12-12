@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../group_chat/providers/group_chat_provider.dart';
 import '../../group_chat/screens/group_chat_screen.dart';
+import '../../focus_timer/providers/focus_session_provider.dart';
+import '../../focus_timer/screens/focus_session_lobby_screen.dart';
 import '../../study_sessions/providers/study_session_provider.dart';
 import '../../study_sessions/screens/study_session_list_screen.dart';
 import '../models/study_group.dart';
@@ -16,7 +18,9 @@ class StudyGroupDetailsScreen extends StatefulWidget {
     required this.provider,
     required this.chatProvider,
     required this.sessionProvider,
+    required this.focusSessionProvider,
     required this.currentUserId,
+    this.isDemoData = true,
     this.onMembershipChanged,
   });
 
@@ -24,7 +28,9 @@ class StudyGroupDetailsScreen extends StatefulWidget {
   final StudyGroupProvider provider;
   final GroupChatProvider chatProvider;
   final StudySessionProvider sessionProvider;
+  final FocusSessionProvider focusSessionProvider;
   final String currentUserId;
+  final bool isDemoData;
   final VoidCallback? onMembershipChanged;
 
   static const academicBlue = Color(0xFF1D4E78);
@@ -40,6 +46,7 @@ class _StudyGroupDetailsScreenState extends State<StudyGroupDetailsScreen> {
   bool _isSaving = false;
   bool _isCheckingChatAccess = false;
   bool _isCheckingSessionAccess = false;
+  bool _isCheckingFocusAccess = false;
 
   @override
   void initState() {
@@ -193,6 +200,52 @@ class _StudyGroupDetailsScreenState extends State<StudyGroupDetailsScreen> {
     }
   }
 
+  Future<void> _openFocusSessions() async {
+    if (_isCheckingFocusAccess || _isSaving || !_isMember) return;
+    setState(() => _isCheckingFocusAccess = true);
+    try {
+      final latestGroup = await widget.provider.getGroupById(_group.id);
+      if (!mounted) return;
+      setState(() {
+        _isCheckingFocusAccess = false;
+        if (latestGroup != null) _group = latestGroup;
+      });
+
+      if (latestGroup == null) {
+        _showFeedback(
+          'This study group is no longer available.',
+          isError: true,
+        );
+        return;
+      }
+      if (!latestGroup.memberIds.contains(widget.currentUserId)) {
+        _showFeedback(
+          'You are no longer a member of this study group.',
+          isError: true,
+        );
+        return;
+      }
+
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => FocusSessionLobbyScreen(
+            group: latestGroup,
+            currentUserId: widget.currentUserId,
+            provider: widget.focusSessionProvider,
+            isDemoData: widget.isDemoData,
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isCheckingFocusAccess = false);
+      _showFeedback(
+        'Could not verify group membership. Please try again.',
+        isError: true,
+      );
+    }
+  }
+
   void _showFeedback(String message, {bool isError = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -308,6 +361,25 @@ class _StudyGroupDetailsScreenState extends State<StudyGroupDetailsScreen> {
             ),
             const SizedBox(height: 20),
             if (_isMember) ...[
+              OutlinedButton.icon(
+                key: const ValueKey('study-group-open-focus-sessions'),
+                onPressed: _isSaving || _isCheckingFocusAccess
+                    ? null
+                    : _openFocusSessions,
+                icon: _isCheckingFocusAccess
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.bolt_rounded),
+                label: Text(
+                  _isCheckingFocusAccess
+                      ? 'Checking access…'
+                      : 'Shared Focus Timer',
+                ),
+              ),
+              const SizedBox(height: 10),
               OutlinedButton.icon(
                 key: const ValueKey('study-group-open-sessions'),
                 onPressed: _isSaving || _isCheckingSessionAccess

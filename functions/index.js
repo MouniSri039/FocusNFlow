@@ -7,6 +7,20 @@ initializeApp();
 
 const db = getFirestore();
 
+Object.assign(exports, require("./study_groups"));
+const focusSessionFunctions = require("./focus_sessions");
+exports.createFocusSession = focusSessionFunctions.createFocusSession;
+exports.joinFocusSession = focusSessionFunctions.joinFocusSession;
+exports.leaveFocusSession = focusSessionFunctions.leaveFocusSession;
+exports.startFocusSession = focusSessionFunctions.startFocusSession;
+exports.pauseFocusSession = focusSessionFunctions.pauseFocusSession;
+exports.resumeFocusSession = focusSessionFunctions.resumeFocusSession;
+exports.endFocusSession = focusSessionFunctions.endFocusSession;
+exports.synchronizeFocusSession = focusSessionFunctions.synchronizeFocusSession;
+exports.heartbeatFocusSession = focusSessionFunctions.heartbeatFocusSession;
+exports.updateFocusSessionPresence = focusSessionFunctions.updateFocusSessionPresence;
+exports.expireStaleFocusParticipants = focusSessionFunctions.expireStaleFocusParticipants;
+
 async function calculateSummary(uid, transaction = null) {
   const tasks = db.collection("users").doc(uid).collection("tasks");
 

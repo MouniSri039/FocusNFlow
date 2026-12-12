@@ -113,6 +113,29 @@ void main() {
       expect(creatorOnlyGroup.maxMembers, 1);
     });
 
+    test('supports a private roster with a public aggregate member count', () {
+      final group = _group(
+        memberIds: const ['creator-1', 'viewer-1'],
+        memberCount: 4,
+      );
+
+      expect(group.memberIds, ['creator-1', 'viewer-1']);
+      expect(group.memberCount, 4);
+      expect(group.maxMembers, 5);
+    });
+
+    test('rejects aggregate counts below visible roster or above capacity', () {
+      expect(
+        () =>
+            _group(memberIds: const ['creator-1', 'member-1'], memberCount: 1),
+        throwsArgumentError,
+      );
+      expect(
+        () => _group(memberIds: const ['creator-1'], memberCount: 6),
+        throwsArgumentError,
+      );
+    });
+
     test('normalizes creation time to UTC without changing its instant', () {
       final localTime = DateTime.fromMillisecondsSinceEpoch(1775833200000);
       final group = _group(createdAt: localTime);
@@ -133,6 +156,7 @@ StudyGroup _group({
   String subject = 'BIO 201',
   String creatorId = 'creator-1',
   Iterable<String> memberIds = const ['creator-1', 'member-1'],
+  int? memberCount,
   int maxMembers = 5,
   StudyGroupLocation? meetingLocation,
   StudyGroupMeetingSchedule? meetingSchedule,
@@ -145,6 +169,7 @@ StudyGroup _group({
     subject: subject,
     creatorId: creatorId,
     memberIds: memberIds,
+    memberCount: memberCount,
     maxMembers: maxMembers,
     meetingLocation: meetingLocation,
     meetingSchedule: meetingSchedule,

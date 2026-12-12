@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../group_chat/providers/group_chat_provider.dart';
+import '../../focus_timer/providers/focus_session_provider.dart';
 import '../logic/study_group_filter.dart';
 import '../models/study_group.dart';
 import '../providers/study_group_provider.dart';
@@ -16,6 +17,7 @@ class StudyGroupDiscoveryScreen extends StatefulWidget {
     required this.provider,
     required this.chatProvider,
     required this.sessionProvider,
+    required this.focusSessionProvider,
     required this.currentUserId,
     this.isMockData = false,
   });
@@ -23,6 +25,7 @@ class StudyGroupDiscoveryScreen extends StatefulWidget {
   final StudyGroupProvider provider;
   final GroupChatProvider chatProvider;
   final StudySessionProvider sessionProvider;
+  final FocusSessionProvider focusSessionProvider;
   final String currentUserId;
   final bool isMockData;
 
@@ -354,7 +357,9 @@ class _StudyGroupDiscoveryScreenState extends State<StudyGroupDiscoveryScreen> {
                           provider: widget.provider,
                           chatProvider: widget.chatProvider,
                           sessionProvider: widget.sessionProvider,
+                          focusSessionProvider: widget.focusSessionProvider,
                           currentUserId: widget.currentUserId,
+                          isDemoData: widget.isMockData,
                           onMembershipChanged: _retry,
                         ),
                       ),

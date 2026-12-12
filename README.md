@@ -1,17 +1,70 @@
-# focus_n_flow
+# FocusNFlow
 
-A new Flutter project.
+FocusNFlow is a Flutter study-planning application with Firebase-backed Study
+Groups and shared focus sessions.
 
-## Getting Started
+## Shared Focus Timer
 
-This project is a starting point for a Flutter application.
+The app uses `FirestoreFocusSessionProvider` by default. It shares the same
+`FirestoreStudyGroupProvider` instance as Study Group discovery, and reads
+sessions from `studyGroups/{groupId}/focusSessions/{sessionId}` with
+participants under `participants/{authenticatedUid}`. Session creation,
+membership changes, timer controls, synchronization, and presence updates are
+authenticated callable Cloud Functions. Firestore rules deny direct client
+writes to these session documents.
 
-A few resources to get you started if this is your first Flutter project:
+The live countdown is calculated from persisted phase timestamps. Its one-
+second UI ticker does not write to Firestore. The foreground participant
+heartbeat runs every 30 seconds; server-side expiry treats online participants
+as stale after 90 seconds. Explicitly leaving a session relinquishes the seat;
+temporary offline presence preserves participation. Leaving a Study Group
+cleans up that user's active session participation.
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+To explicitly use the in-memory demonstration provider, launch Flutter with:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```powershell
+flutter run --dart-define=USE_SAMPLE_STUDY_GROUPS=true
+```
+
+Sample mode is nonpersistent. Production mode requires Firebase initialization,
+the deployed or emulated callable Functions, and canonical Study Group
+membership documents.
+
+## Local Firebase Emulator setup
+
+The checked-in `firebase.json` configures Auth on `9099`, Firestore on `8080`,
+Functions on `5001`, and Pub/Sub on `8085`. Keep these ports fixed. Android
+emulators reach host services through `10.0.2.2` via `FirebaseEnvironment`.
+Start the configured suite with:
+
+```powershell
+firebase emulators:start --only auth,firestore,functions,pubsub,storage
+```
+
+Run Flutter against local emulators with:
+
+```powershell
+flutter run --dart-define=USE_FIREBASE_EMULATORS=true
+```
+
+Security tests can run with `firebase emulators:exec` as described in [the
+Shared Focus Timer notes](docs/shared_focus_timer.md).
+
+### Scheduled expiry verification limitation
+
+`expireStaleFocusParticipants` is registered by the Functions emulator and the
+Pub/Sub emulator exposes its scheduled topic. The focused scheduled-expiry
+emulator check currently publishes the scheduled event successfully but does
+not observe the Functions handler marking the stale participant offline.
+Scheduled invocation has **not** been verified end to end in the emulator.
+The function logic is covered by Functions tests; those tests do not prove the
+emulator delivered and executed the scheduled event.
+
+## Development checks
+
+```powershell
+flutter test
+flutter analyze
+dart format --set-exit-if-changed lib test
+git diff --check
+```

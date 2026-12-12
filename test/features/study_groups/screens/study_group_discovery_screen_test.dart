@@ -7,6 +7,7 @@ import 'package:focus_n_flow/features/dashboard/dashboard_screen.dart';
 import 'package:focus_n_flow/features/group_chat/providers/group_chat_provider.dart';
 import 'package:focus_n_flow/features/group_chat/providers/sample_group_chat_provider.dart';
 import 'package:focus_n_flow/features/group_chat/screens/group_chat_screen.dart';
+import 'package:focus_n_flow/features/focus_timer/providers/sample_focus_session_provider.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group_draft.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group_location.dart';
@@ -295,6 +296,9 @@ void main() {
             studyGroupProvider: studyGroupProvider,
             initialSessions: const [],
           ),
+          focusSessionProvider: SampleFocusSessionProvider(
+            studyGroupProvider: studyGroupProvider,
+          ),
           currentUserId: 'test-user-uid',
           isMockData: true,
         ),
@@ -570,7 +574,9 @@ void main() {
   testWidgets('dashboard entry opens the discovery screen', (tester) async {
     _setTestViewport(tester);
     await tester.pumpWidget(
-      MaterialApp(home: DashboardScreen(user: _TestUser())),
+      MaterialApp(
+        home: DashboardScreen(user: _TestUser(), useSampleStudyGroups: true),
+      ),
     );
 
     await tester.ensureVisible(find.text('Study groups'));
@@ -589,6 +595,9 @@ void main() {
     final sessionProvider =
         discovery.sessionProvider as SampleStudySessionProvider;
     expect(sessionProvider.studyGroupProvider, same(discovery.provider));
+    final focusProvider =
+        discovery.focusSessionProvider as SampleFocusSessionProvider;
+    expect(focusProvider.studyGroupProvider, same(discovery.provider));
 
     await tester.tap(find.byKey(const ValueKey('study-group-create-action')));
     await tester.pumpAndSettle();
@@ -607,6 +616,7 @@ Future<void> _pumpScreen(
   bool settle = true,
   GroupChatProvider? chatProvider,
   SampleStudySessionProvider? sessionProvider,
+  SampleFocusSessionProvider? focusSessionProvider,
 }) async {
   _setTestViewport(tester);
   await tester.pumpWidget(
@@ -627,6 +637,9 @@ Future<void> _pumpScreen(
               studyGroupProvider: provider,
               initialSessions: const [],
             ),
+        focusSessionProvider:
+            focusSessionProvider ??
+            SampleFocusSessionProvider(studyGroupProvider: provider),
       ),
     ),
   );

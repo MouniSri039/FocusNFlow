@@ -6,6 +6,8 @@ import 'package:focus_n_flow/features/group_chat/models/chat_message.dart';
 import 'package:focus_n_flow/features/group_chat/providers/group_chat_provider.dart';
 import 'package:focus_n_flow/features/group_chat/providers/sample_group_chat_provider.dart';
 import 'package:focus_n_flow/features/group_chat/screens/group_chat_screen.dart';
+import 'package:focus_n_flow/features/focus_timer/providers/sample_focus_session_provider.dart';
+import 'package:focus_n_flow/features/focus_timer/screens/focus_session_lobby_screen.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group_draft.dart';
 import 'package:focus_n_flow/features/study_groups/models/study_group_location.dart';
@@ -134,6 +136,76 @@ void main() {
       find.byKey(const ValueKey('study-group-open-sessions')),
       findsNothing,
     );
+  });
+
+  testWidgets('member opens shared focus lobby with group and user identity', (
+    tester,
+  ) async {
+    final group = _group();
+    final groupProvider = _FakeProvider([group]);
+    final focusProvider = SampleFocusSessionProvider(
+      studyGroupProvider: groupProvider,
+    );
+    addTearDown(focusProvider.dispose);
+    await _pumpDetails(
+      tester,
+      group,
+      provider: groupProvider,
+      focusSessionProvider: focusProvider,
+      currentUserId: 'student-1',
+    );
+
+    expect(
+      find.byKey(const ValueKey('study-group-open-focus-sessions')),
+      findsOneWidget,
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('study-group-open-focus-sessions')),
+    );
+    await tester.pumpAndSettle();
+    final lobby = tester.widget<FocusSessionLobbyScreen>(
+      find.byType(FocusSessionLobbyScreen),
+    );
+    expect(lobby.group.id, group.id);
+    expect(lobby.currentUserId, 'student-1');
+    expect(lobby.provider, same(focusProvider));
+    expect(focusProvider.studyGroupProvider, same(groupProvider));
+  });
+
+  testWidgets('nonmember cannot open shared focus lobby', (tester) async {
+    final group = _group();
+    await _pumpDetails(tester, group, currentUserId: 'outsider');
+    expect(
+      find.byKey(const ValueKey('study-group-open-focus-sessions')),
+      findsNothing,
+    );
+  });
+
+  testWidgets('group creator can open the shared focus lobby', (tester) async {
+    final group = _group();
+    final groupProvider = _FakeProvider([group]);
+    final focusProvider = SampleFocusSessionProvider(
+      studyGroupProvider: groupProvider,
+    );
+    addTearDown(focusProvider.dispose);
+    await _pumpDetails(
+      tester,
+      group,
+      provider: groupProvider,
+      focusSessionProvider: focusProvider,
+      currentUserId: group.creatorId,
+    );
+
+    await tester.tap(
+      find.byKey(const ValueKey('study-group-open-focus-sessions')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(FocusSessionLobbyScreen), findsOneWidget);
+    final lobby = tester.widget<FocusSessionLobbyScreen>(
+      find.byType(FocusSessionLobbyScreen),
+    );
+    expect(lobby.currentUserId, group.creatorId);
+    expect(lobby.provider, same(focusProvider));
   });
 
   testWidgets('membership is rechecked before opening sessions', (
@@ -546,6 +618,9 @@ void main() {
             studyGroupProvider: provider,
             initialSessions: const [],
           ),
+          focusSessionProvider: SampleFocusSessionProvider(
+            studyGroupProvider: provider,
+          ),
           currentUserId: 'student-1',
         ),
       ),
@@ -604,6 +679,7 @@ Future<void> _pumpDetails(
   _FakeProvider? provider,
   GroupChatProvider? chatProvider,
   SampleStudySessionProvider? sessionProvider,
+  SampleFocusSessionProvider? focusSessionProvider,
   String currentUserId = 'student-1',
   VoidCallback? onMembershipChanged,
 }) async {
@@ -631,6 +707,9 @@ Future<void> _pumpDetails(
               studyGroupProvider: studyGroupProvider,
               initialSessions: const [],
             ),
+        focusSessionProvider:
+            focusSessionProvider ??
+            SampleFocusSessionProvider(studyGroupProvider: studyGroupProvider),
         currentUserId: currentUserId,
         onMembershipChanged: onMembershipChanged,
       ),
