@@ -6,11 +6,13 @@ import '../../../core/theme/app_theme.dart';
 import '../../study_groups/models/study_group.dart';
 import '../logic/focus_timer_state.dart';
 import '../models/focus_participant.dart';
+import '../models/focus_session.dart';
 import '../models/focus_session_snapshot.dart';
 import '../providers/focus_session_provider.dart';
 import '../widgets/focus_timer_display.dart';
 
-/// Read-only live view of one focus session.
+/// Live view of one shared session. The visible countdown is derived from the
+/// session's timestamp anchors; the local ticker only requests a repaint.
 class FocusSessionRoomScreen extends StatefulWidget {
   const FocusSessionRoomScreen({
     super.key,
@@ -31,25 +33,21 @@ class FocusSessionRoomScreen extends StatefulWidget {
   State<FocusSessionRoomScreen> createState() => _FocusSessionRoomScreenState();
 }
 
-class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen> {
+class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen>
+    with WidgetsBindingObserver {
   StreamSubscription<FocusSessionSnapshot>? _subscription;
+  Timer? _displayTicker;
   FocusSessionSnapshot? _snapshot;
   Object? _streamError;
   bool _isLoading = true;
-  Timer? _displayTicker;
+  bool _isActing = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _subscribe();
     _startDisplayTicker();
-  }
-
-  void _startDisplayTicker() {
-    _displayTicker?.cancel();
-    _displayTicker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
   }
 
   @override
@@ -103,7 +101,207 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen> {
         );
   }
 
-  void _retry() {
+  void _startDisplayTicker() {
+    _displayTicker?.cancel();
+    _displayTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startDisplayTicker();
+      if (mounted) setState(() {});
+      unawaited(_synchronizeAfterResume());
+    } else {
+      _displayTicker?.cancel();
+      _displayTicker = null;
+    }
+  }
+
+  Future<void> _synchronizeAfterResume() async {
+    final current = _snapshot;
+    if (current == null || current.session.isTerminal) return;
+    try {
+      final refreshed = await widget.provider.synchronizeSession(
+        widget.group.id,
+        current.session.id,
+        userUid: widget.currentUserId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _snapshot = refreshed;
+        _streamError = null;
+        _isLoading = false;
+      });
+    } catch (error) {
+      if (mounted) _markUnavailable(error);
+    }
+  }
+
+  Future<void> _runControl(_TimerAction action) async {
+    final current = _snapshot;
+    if (_isActing || current == null || !_isCreator(current.session)) return;
+    setState(() => _isActing = true);
+    try {
+      final session = current.session;
+      final updated = switch (action) {
+        _TimerAction.start => await widget.provider.startSession(
+          widget.group.id,
+          session.id,
+          userUid: widget.currentUserId,
+          expectedVersion: session.version,
+        ),
+        _TimerAction.pause => await widget.provider.pauseSession(
+          widget.group.id,
+          session.id,
+          userUid: widget.currentUserId,
+          expectedVersion: session.version,
+        ),
+        _TimerAction.resume => await widget.provider.resumeSession(
+          widget.group.id,
+          session.id,
+          userUid: widget.currentUserId,
+          expectedVersion: session.version,
+        ),
+        _TimerAction.end => await widget.provider.endSession(
+          widget.group.id,
+          session.id,
+          userUid: widget.currentUserId,
+          expectedVersion: session.version,
+        ),
+      };
+      if (!mounted) return;
+      setState(() => _snapshot = updated);
+      _showFeedback(switch (action) {
+        _TimerAction.start => 'Focus session started.',
+        _TimerAction.pause => 'Focus session paused.',
+        _TimerAction.resume => 'Focus session resumed.',
+        _TimerAction.end => 'Focus session ended.',
+      });
+    } catch (error) {
+      if (!mounted) return;
+      if (error is FocusSessionStaleVersionException ||
+          error is FocusSessionInvalidTransitionException) {
+        await _refreshAfterConflict();
+        if (!mounted) return;
+        _showFeedback(
+          'The session changed elsewhere. The latest timer state was loaded.',
+          isError: true,
+        );
+      } else if (error is FocusSessionUnauthorizedException ||
+          error is FocusSessionGroupNotFoundException ||
+          error is FocusSessionNotFoundException) {
+        _markUnavailable(error);
+      } else if (error is FocusSessionCreatorOnlyException) {
+        _showFeedback(
+          'Only the session creator can control this timer.',
+          isError: true,
+        );
+      } else {
+        _showFeedback(
+          'Could not update the timer. Please try again.',
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isActing = false);
+    }
+  }
+
+  Future<void> _refreshAfterConflict() async {
+    final current = _snapshot;
+    if (current == null) return;
+    try {
+      final latest = await widget.provider.synchronizeSession(
+        widget.group.id,
+        current.session.id,
+        userUid: widget.currentUserId,
+      );
+      if (!mounted) return;
+      setState(() => _snapshot = latest);
+    } catch (error) {
+      if (mounted) _markUnavailable(error);
+    }
+  }
+
+  Future<void> _leaveSession() async {
+    final current = _snapshot;
+    if (_isActing || current == null || !_isActiveParticipant(current)) return;
+    final shouldLeave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Leave focus session?'),
+        content: const Text(
+          'You can rejoin this session while it is available.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Stay'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Leave session'),
+          ),
+        ],
+      ),
+    );
+    if (shouldLeave != true || !mounted) return;
+
+    setState(() => _isActing = true);
+    try {
+      await widget.provider.leaveSession(
+        widget.group.id,
+        current.session.id,
+        userUid: widget.currentUserId,
+      );
+      if (mounted) Navigator.of(context).pop();
+    } catch (error) {
+      if (!mounted) return;
+      if (error is FocusSessionUnauthorizedException ||
+          error is FocusSessionGroupNotFoundException ||
+          error is FocusSessionNotFoundException) {
+        _markUnavailable(error);
+      } else {
+        _showFeedback(
+          'Could not leave the focus session. Please try again.',
+          isError: true,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isActing = false);
+    }
+  }
+
+  bool _isCreator(FocusSession session) =>
+      session.creatorUid == widget.currentUserId;
+
+  bool _isActiveParticipant(FocusSessionSnapshot snapshot) => snapshot
+      .activeParticipants
+      .any((participant) => participant.userUid == widget.currentUserId);
+
+  void _markUnavailable(Object error) {
+    setState(() {
+      _snapshot = null;
+      _streamError = error;
+      _isLoading = false;
+    });
+  }
+
+  void _showFeedback(String message, {bool isError = false}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: isError ? Theme.of(context).colorScheme.error : null,
+        ),
+      );
+  }
+
+  Future<void> _retry() async {
     if (!mounted) return;
     setState(() {
       _snapshot = null;
@@ -115,6 +313,7 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _displayTicker?.cancel();
     unawaited(_subscription?.cancel());
     super.dispose();
@@ -144,30 +343,49 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen> {
             : _RoomContent(
                 group: widget.group,
                 snapshot: snapshot,
-                timerState: calculateFocusTimerState(
+                timer: calculateFocusTimerState(
                   snapshot.session,
                   now: widget.clock(),
                 ),
+                currentUserId: widget.currentUserId,
+                isActing: _isActing,
+                onControl: _runControl,
+                onLeave: _leaveSession,
               ),
       ),
     );
   }
 }
 
+enum _TimerAction { start, pause, resume, end }
+
 class _RoomContent extends StatelessWidget {
   const _RoomContent({
     required this.group,
     required this.snapshot,
-    required this.timerState,
+    required this.timer,
+    required this.currentUserId,
+    required this.isActing,
+    required this.onControl,
+    required this.onLeave,
   });
 
   final StudyGroup group;
   final FocusSessionSnapshot snapshot;
-  final FocusTimerState timerState;
+  final FocusTimerState timer;
+  final String currentUserId;
+  final bool isActing;
+  final ValueChanged<_TimerAction> onControl;
+  final VoidCallback onLeave;
 
   @override
   Widget build(BuildContext context) {
     final session = snapshot.session;
+    final isCreator = session.creatorUid == currentUserId;
+    final isActiveParticipant = snapshot.activeParticipants.any(
+      (participant) => participant.userUid == currentUserId,
+    );
+    final creatorAction = isCreator ? _creatorAction(session, timer) : null;
     return ListView(
       key: const ValueKey('focus-session-room-content'),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
@@ -187,12 +405,27 @@ class _RoomContent extends StatelessWidget {
           style: Theme.of(context).textTheme.headlineSmall
               ?.copyWith(color: AppTheme.ink, fontWeight: FontWeight.bold),
         ),
+        const SizedBox(height: 22),
+        FocusTimerDisplay(timerState: timer, sessionStatus: session.status),
         const SizedBox(height: 18),
-        FocusTimerDisplay(
-          timerState: timerState,
-          sessionStatus: session.status,
-        ),
-        const SizedBox(height: 18),
+        if (creatorAction != null) ...[
+          _CreatorControls(
+            action: creatorAction,
+            enabled: !isActing,
+            isBusy: isActing,
+            onAction: onControl,
+          ),
+          const SizedBox(height: 18),
+        ],
+        if (isActiveParticipant && !session.isTerminal) ...[
+          OutlinedButton.icon(
+            key: const ValueKey('focus-session-leave'),
+            onPressed: isActing ? null : onLeave,
+            icon: const Icon(Icons.exit_to_app_rounded),
+            label: const Text('Leave session'),
+          ),
+          const SizedBox(height: 18),
+        ],
         Card(
           color: Colors.white,
           elevation: 0,
@@ -203,6 +436,7 @@ class _RoomContent extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.all(18),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _RoomDetail(label: 'Created by', value: session.creatorUid),
                 _RoomDetail(
@@ -232,6 +466,84 @@ class _RoomContent extends StatelessWidget {
         ...snapshot.participants.map(_ParticipantTile.new),
         const SizedBox(height: 18),
         const _SampleNotice(),
+      ],
+    );
+  }
+
+  _TimerAction? _creatorAction(FocusSession session, FocusTimerState timer) {
+    if (timer.phase == FocusSessionPhase.completed ||
+        timer.phase == FocusSessionPhase.cancelled) {
+      return null;
+    }
+    return switch (session.status) {
+      FocusSessionStatus.waiting => _TimerAction.start,
+      FocusSessionStatus.running => _TimerAction.pause,
+      FocusSessionStatus.paused => _TimerAction.resume,
+      FocusSessionStatus.completed || FocusSessionStatus.cancelled => null,
+    };
+  }
+}
+
+class _CreatorControls extends StatelessWidget {
+  const _CreatorControls({
+    required this.action,
+    required this.enabled,
+    required this.isBusy,
+    required this.onAction,
+  });
+
+  final _TimerAction action;
+  final bool enabled;
+  final bool isBusy;
+  final ValueChanged<_TimerAction> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = switch (action) {
+      _TimerAction.start => 'Start focus',
+      _TimerAction.pause => 'Pause',
+      _TimerAction.resume => 'Resume',
+      _TimerAction.end => 'End session',
+    };
+    final icon = switch (action) {
+      _TimerAction.start => Icons.play_arrow_rounded,
+      _TimerAction.pause => Icons.pause_rounded,
+      _TimerAction.resume => Icons.play_arrow_rounded,
+      _TimerAction.end => Icons.stop_rounded,
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton.icon(
+          key: ValueKey('focus-session-control-${action.name}'),
+          onPressed: enabled ? () => onAction(action) : null,
+          icon: isBusy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: Colors.white,
+                  ),
+                )
+              : Icon(icon),
+          label: Text(label),
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF1D4E78),
+            foregroundColor: Colors.white,
+            minimumSize: const Size.fromHeight(50),
+          ),
+        ),
+        if (action != _TimerAction.end) ...[
+          const SizedBox(height: 9),
+          OutlinedButton.icon(
+            key: const ValueKey('focus-session-control-end'),
+            onPressed: enabled ? () => onAction(_TimerAction.end) : null,
+            icon: const Icon(Icons.stop_rounded),
+            label: const Text('End session'),
+          ),
+        ],
       ],
     );
   }
