@@ -359,6 +359,7 @@ class _StudyGroupDiscoveryScreenState extends State<StudyGroupDiscoveryScreen> {
                           sessionProvider: widget.sessionProvider,
                           focusSessionProvider: widget.focusSessionProvider,
                           currentUserId: widget.currentUserId,
+                          isDemoData: widget.isMockData,
                           onMembershipChanged: _retry,
                         ),
                       ),

@@ -11,6 +11,8 @@ import '../campus_rooms/providers/sample_room_request_provider.dart';
 import '../campus_rooms/screens/campus_room_discovery_screen.dart';
 import '../group_chat/providers/sample_group_chat_provider.dart';
 import '../focus_timer/providers/sample_focus_session_provider.dart';
+import '../focus_timer/providers/firestore_focus_session_provider.dart';
+import '../focus_timer/providers/focus_session_provider.dart';
 import '../study_groups/providers/sample_study_group_provider.dart';
 import '../study_groups/providers/firestore_study_group_provider.dart';
 import '../study_groups/providers/study_group_provider.dart';
@@ -191,9 +193,14 @@ class DashboardScreen extends StatelessWidget {
                 final studySessionProvider = SampleStudySessionProvider(
                   studyGroupProvider: studyGroupProvider,
                 );
-                final focusSessionProvider = SampleFocusSessionProvider(
-                  studyGroupProvider: studyGroupProvider,
-                );
+                final FocusSessionProvider focusSessionProvider =
+                    useSampleStudyGroups
+                    ? SampleFocusSessionProvider(
+                        studyGroupProvider: studyGroupProvider,
+                      )
+                    : FirestoreFocusSessionProvider(
+                        studyGroupProvider: studyGroupProvider,
+                      );
                 final navigator = Navigator.of(context);
                 try {
                   await navigator.push(
@@ -209,7 +216,9 @@ class DashboardScreen extends StatelessWidget {
                     ),
                   );
                 } finally {
-                  await focusSessionProvider.dispose();
+                  if (focusSessionProvider is SampleFocusSessionProvider) {
+                    await focusSessionProvider.dispose();
+                  }
                 }
               },
             ),

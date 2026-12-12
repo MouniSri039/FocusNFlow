@@ -20,6 +20,7 @@ class FocusSessionRoomScreen extends StatefulWidget {
     required this.currentUserId,
     required this.provider,
     required this.initialSnapshot,
+    this.isDemoData = true,
     DateTime Function()? clock,
   }) : clock = clock ?? DateTime.now;
 
@@ -27,6 +28,7 @@ class FocusSessionRoomScreen extends StatefulWidget {
   final String currentUserId;
   final FocusSessionProvider provider;
   final FocusSessionSnapshot initialSnapshot;
+  final bool isDemoData;
   final DateTime Function() clock;
 
   @override
@@ -37,10 +39,14 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen>
     with WidgetsBindingObserver {
   StreamSubscription<FocusSessionSnapshot>? _subscription;
   Timer? _displayTicker;
+  Timer? _presenceTicker;
   FocusSessionSnapshot? _snapshot;
   Object? _streamError;
   bool _isLoading = true;
   bool _isActing = false;
+  bool _presenceUpdatePending = false;
+  bool _presenceOffline = false;
+  bool _hasExplicitlyLeft = false;
 
   @override
   void initState() {
@@ -58,6 +64,8 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen>
         oldWidget.provider != widget.provider ||
         oldWidget.initialSnapshot.session.id !=
             widget.initialSnapshot.session.id) {
+      _stopPresenceHeartbeat(markOffline: true);
+      _hasExplicitlyLeft = false;
       _snapshot = null;
       _streamError = null;
       _isLoading = true;
@@ -79,8 +87,10 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen>
             setState(() {
               _snapshot = snapshot;
               _streamError = null;
+              _presenceOffline = false;
               _isLoading = false;
             });
+            _syncPresenceHeartbeat(snapshot);
           },
           onError: (Object error, StackTrace stackTrace) {
             if (!mounted) return;
@@ -108,6 +118,72 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen>
     });
   }
 
+  void _syncPresenceHeartbeat(FocusSessionSnapshot snapshot) {
+    FocusParticipant? currentParticipant;
+    for (final participant in snapshot.activeParticipants) {
+      if (participant.userUid == widget.currentUserId) {
+        currentParticipant = participant;
+        break;
+      }
+    }
+    if (currentParticipant == null) {
+      _stopPresenceHeartbeat();
+      return;
+    }
+    if (snapshot.session.isTerminal) {
+      _stopPresenceHeartbeat();
+      if (currentParticipant.presence == FocusParticipantPresence.online) {
+        unawaited(_updatePresence(online: false));
+      }
+      return;
+    }
+    if (_displayTicker == null ||
+        _presenceTicker != null ||
+        _hasExplicitlyLeft) {
+      return;
+    }
+    unawaited(_updatePresence(online: true));
+    _presenceTicker = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => unawaited(_updatePresence(online: true)),
+    );
+  }
+
+  Future<void> _updatePresence({required bool online}) async {
+    if (_presenceUpdatePending || _hasExplicitlyLeft) return;
+    _presenceUpdatePending = true;
+    try {
+      await widget.provider.updatePresence(
+        widget.group.id,
+        widget.initialSnapshot.session.id,
+        userUid: widget.currentUserId,
+        online: online,
+      );
+      if (mounted && _presenceOffline) {
+        setState(() => _presenceOffline = false);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      if (error is FocusSessionOfflineException) {
+        setState(() => _presenceOffline = true);
+      } else if (error is FocusSessionUnauthorizedException ||
+          error is FocusSessionGroupNotFoundException ||
+          error is FocusSessionNotParticipantException) {
+        _markUnavailable(error);
+      }
+    } finally {
+      _presenceUpdatePending = false;
+    }
+  }
+
+  void _stopPresenceHeartbeat({bool markOffline = false}) {
+    _presenceTicker?.cancel();
+    _presenceTicker = null;
+    if (markOffline && !_hasExplicitlyLeft) {
+      unawaited(_updatePresence(online: false));
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
@@ -117,6 +193,7 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen>
     } else {
       _displayTicker?.cancel();
       _displayTicker = null;
+      _stopPresenceHeartbeat(markOffline: true);
     }
   }
 
@@ -133,8 +210,10 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen>
       setState(() {
         _snapshot = refreshed;
         _streamError = null;
+        _presenceOffline = false;
         _isLoading = false;
       });
+      _syncPresenceHeartbeat(refreshed);
     } catch (error) {
       if (mounted) _markUnavailable(error);
     }
@@ -257,6 +336,8 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen>
         current.session.id,
         userUid: widget.currentUserId,
       );
+      _hasExplicitlyLeft = true;
+      _stopPresenceHeartbeat();
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
       if (!mounted) return;
@@ -283,6 +364,7 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen>
       .any((participant) => participant.userUid == widget.currentUserId);
 
   void _markUnavailable(Object error) {
+    _stopPresenceHeartbeat();
     setState(() {
       _snapshot = null;
       _streamError = error;
@@ -315,6 +397,7 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _displayTicker?.cancel();
+    _stopPresenceHeartbeat(markOffline: true);
     unawaited(_subscription?.cancel());
     super.dispose();
   }
@@ -338,6 +421,7 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen>
             : snapshot == null
             ? _RoomErrorState(
                 unauthorized: _streamError is FocusSessionUnauthorizedException,
+                offline: _streamError is FocusSessionOfflineException,
                 onRetry: _retry,
               )
             : _RoomContent(
@@ -349,6 +433,8 @@ class _FocusSessionRoomScreenState extends State<FocusSessionRoomScreen>
                 ),
                 currentUserId: widget.currentUserId,
                 isActing: _isActing,
+                isDemoData: widget.isDemoData,
+                presenceOffline: _presenceOffline,
                 onControl: _runControl,
                 onLeave: _leaveSession,
               ),
@@ -366,6 +452,8 @@ class _RoomContent extends StatelessWidget {
     required this.timer,
     required this.currentUserId,
     required this.isActing,
+    required this.isDemoData,
+    required this.presenceOffline,
     required this.onControl,
     required this.onLeave,
   });
@@ -375,6 +463,8 @@ class _RoomContent extends StatelessWidget {
   final FocusTimerState timer;
   final String currentUserId;
   final bool isActing;
+  final bool isDemoData;
+  final bool presenceOffline;
   final ValueChanged<_TimerAction> onControl;
   final VoidCallback onLeave;
 
@@ -405,7 +495,12 @@ class _RoomContent extends StatelessWidget {
           style: Theme.of(context).textTheme.headlineSmall
               ?.copyWith(color: AppTheme.ink, fontWeight: FontWeight.bold),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 16),
+        if (presenceOffline) ...[
+          const _LiveSyncNotice(offline: true),
+          const SizedBox(height: 16),
+        ],
+        const SizedBox(height: 6),
         FocusTimerDisplay(timerState: timer, sessionStatus: session.status),
         const SizedBox(height: 18),
         if (creatorAction != null) ...[
@@ -465,7 +560,10 @@ class _RoomContent extends StatelessWidget {
         const SizedBox(height: 8),
         ...snapshot.participants.map(_ParticipantTile.new),
         const SizedBox(height: 18),
-        const _SampleNotice(),
+        if (isDemoData)
+          const _SampleNotice()
+        else if (!presenceOffline)
+          const _LiveSyncNotice(offline: false),
       ],
     );
   }
@@ -615,9 +713,14 @@ class _LoadingState extends StatelessWidget {
 }
 
 class _RoomErrorState extends StatelessWidget {
-  const _RoomErrorState({required this.unauthorized, required this.onRetry});
+  const _RoomErrorState({
+    required this.unauthorized,
+    required this.offline,
+    required this.onRetry,
+  });
 
   final bool unauthorized;
+  final bool offline;
   final VoidCallback onRetry;
 
   @override
@@ -630,6 +733,8 @@ class _RoomErrorState extends StatelessWidget {
           Icon(
             unauthorized
                 ? Icons.lock_outline_rounded
+                : offline
+                ? Icons.cloud_off_outlined
                 : Icons.timer_off_outlined,
             size: 42,
             color: const Color(0xFF1D4E78),
@@ -638,6 +743,8 @@ class _RoomErrorState extends StatelessWidget {
           Text(
             unauthorized
                 ? 'Group member access required'
+                : offline
+                ? 'Connection unavailable'
                 : 'Session unavailable',
             key: const ValueKey('focus-session-room-error'),
             style: Theme.of(context).textTheme.titleMedium,
@@ -645,7 +752,11 @@ class _RoomErrorState extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            unauthorized ? 'You are no longer a member of this study group.' : 'The focus session could not be loaded. Try again or return to the lobby.',
+            unauthorized
+                ? 'You are no longer a member of this study group.'
+                : offline
+                ? 'Timer data will reconnect when your connection returns.'
+                : 'The focus session could not be loaded. Try again or return to the lobby.',
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 14),
@@ -675,6 +786,28 @@ class _SampleNotice extends StatelessWidget {
     child: const Text(
       'Sample timer data is held in memory only and is not persistent.',
       style: TextStyle(color: AppTheme.ink, height: 1.4),
+    ),
+  );
+}
+
+class _LiveSyncNotice extends StatelessWidget {
+  const _LiveSyncNotice({required this.offline});
+
+  final bool offline;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('focus-session-room-live-notice'),
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: const Color(0xFFEAF2F9),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Text(
+      offline
+          ? 'Connection unavailable. Presence will update automatically when the connection returns.'
+          : 'Timer and participant updates sync live with this group.',
+      style: const TextStyle(color: AppTheme.ink, height: 1.4),
     ),
   );
 }

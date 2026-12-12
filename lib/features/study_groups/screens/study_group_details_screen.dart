@@ -20,6 +20,7 @@ class StudyGroupDetailsScreen extends StatefulWidget {
     required this.sessionProvider,
     required this.focusSessionProvider,
     required this.currentUserId,
+    this.isDemoData = true,
     this.onMembershipChanged,
   });
 
@@ -29,6 +30,7 @@ class StudyGroupDetailsScreen extends StatefulWidget {
   final StudySessionProvider sessionProvider;
   final FocusSessionProvider focusSessionProvider;
   final String currentUserId;
+  final bool isDemoData;
   final VoidCallback? onMembershipChanged;
 
   static const academicBlue = Color(0xFF1D4E78);
@@ -230,6 +232,7 @@ class _StudyGroupDetailsScreenState extends State<StudyGroupDetailsScreen> {
             group: latestGroup,
             currentUserId: widget.currentUserId,
             provider: widget.focusSessionProvider,
+            isDemoData: widget.isDemoData,
           ),
         ),
       );

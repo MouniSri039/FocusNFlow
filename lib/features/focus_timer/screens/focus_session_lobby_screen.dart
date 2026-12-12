@@ -14,11 +14,13 @@ class FocusSessionLobbyScreen extends StatefulWidget {
     required this.group,
     required this.currentUserId,
     required this.provider,
+    this.isDemoData = true,
   });
 
   final StudyGroup group;
   final String currentUserId;
   final FocusSessionProvider provider;
+  final bool isDemoData;
 
   @override
   State<FocusSessionLobbyScreen> createState() =>
@@ -106,6 +108,7 @@ class _FocusSessionLobbyScreenState extends State<FocusSessionLobbyScreen> {
             currentUserId: widget.currentUserId,
             provider: widget.provider,
             initialSnapshot: snapshot,
+            isDemoData: widget.isDemoData,
           ),
         ),
       );
@@ -118,6 +121,12 @@ class _FocusSessionLobbyScreenState extends State<FocusSessionLobbyScreen> {
     if (error is FocusSessionNotFoundException ||
         error is FocusSessionInvalidTransitionException) {
       return 'This focus session is no longer available to join.';
+    }
+    if (error is FocusSessionFullException) {
+      return 'This focus session is full.';
+    }
+    if (error is FocusSessionOfflineException) {
+      return 'You appear to be offline. The session will reconnect when your connection returns.';
     }
     return 'Could not open the focus session. Please try again.';
   }
@@ -185,7 +194,9 @@ class _FocusSessionLobbyScreenState extends State<FocusSessionLobbyScreen> {
                     style: TextStyle(color: Color(0xFF626274), height: 1.4),
                   ),
                   const SizedBox(height: 12),
-                  const _SampleNotice(),
+                  widget.isDemoData
+                      ? const _SampleNotice()
+                      : const _LiveSyncNotice(),
                 ],
               ),
             ),
@@ -201,6 +212,7 @@ class _FocusSessionLobbyScreenState extends State<FocusSessionLobbyScreen> {
                     return _ErrorState(
                       unauthorized:
                           snapshot.error is FocusSessionUnauthorizedException,
+                      offline: snapshot.error is FocusSessionOfflineException,
                       onRetry: _retry,
                     );
                   }
@@ -424,6 +436,27 @@ class _SampleNotice extends StatelessWidget {
   );
 }
 
+class _LiveSyncNotice extends StatelessWidget {
+  const _LiveSyncNotice();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('focus-session-live-notice'),
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: const Color(0xFFEAF2F9),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: const Row(
+      children: [
+        Icon(Icons.cloud_sync_outlined, color: Color(0xFF1D4E78), size: 20),
+        SizedBox(width: 9),
+        Expanded(child: Text('Session updates sync live with your group.')),
+      ],
+    ),
+  );
+}
+
 class _LoadingState extends StatelessWidget {
   const _LoadingState();
 
@@ -435,9 +468,14 @@ class _LoadingState extends StatelessWidget {
 }
 
 class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.unauthorized, required this.onRetry});
+  const _ErrorState({
+    required this.unauthorized,
+    required this.offline,
+    required this.onRetry,
+  });
 
   final bool unauthorized;
+  final bool offline;
   final VoidCallback onRetry;
 
   @override
@@ -458,6 +496,8 @@ class _ErrorState extends StatelessWidget {
           Text(
             unauthorized
                 ? 'Group member access required'
+                : offline
+                ? 'Connection unavailable'
                 : 'Sessions unavailable',
             key: const ValueKey('focus-session-error'),
             style: Theme.of(context).textTheme.titleMedium,
@@ -467,6 +507,8 @@ class _ErrorState extends StatelessWidget {
           Text(
             unauthorized
                 ? 'Only current study group members can view these sessions.'
+                : offline
+                ? 'The timer will reconnect when your connection returns.'
                 : 'Could not load focus sessions. Check access and try again.',
             textAlign: TextAlign.center,
           ),

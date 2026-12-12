@@ -81,6 +81,8 @@ class _CreateFocusSessionScreenState extends State<CreateFocusSessionScreen> {
           error is FocusSessionUnauthorizedException ||
               error is FocusSessionGroupNotFoundException
           ? 'You no longer have access to create sessions for this group.'
+          : error is FocusSessionOfflineException
+          ? 'You appear to be offline. Reconnect and try again.'
           : 'Could not create the focus session. Please try again.';
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
