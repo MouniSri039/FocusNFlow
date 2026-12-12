@@ -273,29 +273,20 @@ participant_count = int(
     focus_joined.get("fields", {}).get("participantCount", {}).get("integerValue", 0)
 )
 check("Repeated join does not double-count participant", participant_count, 2)
+focus_session_two_id = uuid.uuid4().hex[:20]
+focus_session_two = f"{group}/focusSessions/{focus_session_two_id}"
 status, _ = call_function(
-    "leaveFocusSession",
-    {"groupId": group_id, "sessionId": focus_session_id},
+    "createFocusSession",
+    {**focus_session_draft, "sessionId": focus_session_two_id},
+    token_a,
+)
+check("Second focus session is created", status, 200)
+status, _ = call_function(
+    "joinFocusSession",
+    {"groupId": group_id, "sessionId": focus_session_two_id},
     token_b,
 )
-check("Group member leaves focus session through callable", status, 200)
-status, left_participant = request(
-    f"{focus_session}/participants/{uid_b}",
-    token=token_b,
-)
-left_fields = left_participant.get("fields", {})
-check("Leaving preserves participant history", "leftAt" in left_fields, True)
-check(
-    "Leaving marks participant offline",
-    left_fields.get("presence", {}).get("stringValue"),
-    "offline",
-)
-status, _ = call_function(
-    "leaveFocusSession",
-    {"groupId": group_id, "sessionId": focus_session_id},
-    token_b,
-)
-check("Repeated focus session leave is rejected", status, 400)
+check("Member participates in a second focus session", status, 200)
 status, _ = request(private_session, token=token_b)
 check("Current group members can read group-scoped feature data", status, 200)
 status, _ = request(private_participant, token=token_b)
@@ -310,15 +301,51 @@ status, _ = call_function("leaveStudyGroup", {"groupId": group_id}, token_a)
 check("Creator cannot leave without ownership transfer", status, 400)
 status, _ = call_function("leaveStudyGroup", {"groupId": group_id}, token_b)
 check("Member leaves through the authenticated callable", status, 200)
+for session_path, session_id in (
+    (focus_session, focus_session_id),
+    (focus_session_two, focus_session_two_id),
+):
+    status, departed_participant = request(
+        f"{session_path}/participants/{uid_b}",
+        token="owner",
+    )
+    check("Admin can inspect retained focus participant history", status, 200)
+    departed_fields = departed_participant.get("fields", {})
+    check("Group departure preserves focus participant history", "leftAt" in departed_fields, True)
+    check(
+        "Group departure marks focus participant offline",
+        departed_fields.get("presence", {}).get("stringValue"),
+        "offline",
+    )
+    status, session_document = request(session_path, token=token_a)
+    session_count = int(
+        session_document.get("fields", {}).get("participantCount", {}).get("integerValue", 0)
+    )
+    check("Group departure decrements each focus session count", session_count, 1)
 status, _ = request(member_b, token=token_b)
 check("Membership removal revokes the former member's document access", status, (403, 404))
 status, _ = request(private_session, token=token_b)
 check("Membership removal revokes future group-data access", status, 403)
 status, _ = request(private_participant, token=token_b)
 check("Membership removal revokes participant data access", status, 403)
+status, _ = call_function("joinFocusSession", {"groupId": group_id, "sessionId": focus_session_id}, token_b)
+check("Former group member cannot rejoin a focus session", status, 403)
+status, _ = call_function("joinStudyGroup", {"groupId": group_id}, token_c)
+check("Another user takes the vacated group seat", status, 200)
+status, _ = call_function("joinFocusSession", {"groupId": group_id, "sessionId": focus_session_id}, token_c)
+check("Current group member takes the vacated focus session seat", status, 200)
 status, _ = call_function("leaveStudyGroup", {"groupId": group_id}, token_b)
-check("Repeated leave is rejected", status, 400)
-
+check("Repeated group leave is rejected", status, 400)
+for session_path, expected_count in ((focus_session, 2), (focus_session_two, 1)):
+    status, session_document = request(session_path, token=token_a)
+    session_count = int(
+        session_document.get("fields", {}).get("participantCount", {}).get("integerValue", 0)
+    )
+    check(
+        "Repeated group leave does not decrement session count twice",
+        session_count,
+        expected_count,
+    )
 concurrent_group_id = uuid.uuid4().hex[:20]
 concurrent_draft = {
     **draft,
@@ -405,6 +432,94 @@ focus_count = int(
     focus_capacity_result.get("fields", {}).get("participantCount", {}).get("integerValue", 0)
 )
 check("Concurrent focus joins preserve participant capacity", focus_count, 2)
+
+empty_session_group_id = uuid.uuid4().hex[:20]
+empty_session_group_draft = {
+    **draft,
+    "groupId": empty_session_group_id,
+    "name": "Leave Without Focus Sessions",
+    "maxMembers": 2,
+}
+status, _ = call_function("createStudyGroup", empty_session_group_draft, token_a)
+check("No-session leave test group is created", status, 200)
+status, _ = call_function(
+    "joinStudyGroup", {"groupId": empty_session_group_id}, token_b
+)
+check("No-session leave test member joins", status, 200)
+status, _ = call_function(
+    "leaveStudyGroup", {"groupId": empty_session_group_id}, token_b
+)
+check("Group leave succeeds without active focus sessions", status, 200)
+
+leave_race_group_id = uuid.uuid4().hex[:20]
+leave_race_group_draft = {
+    **draft,
+    "groupId": leave_race_group_id,
+    "name": "Concurrent Group Leave and Focus Join",
+    "maxMembers": 3,
+}
+leave_race_group = f"{DB}/studyGroups/{leave_race_group_id}"
+status, _ = call_function("createStudyGroup", leave_race_group_draft, token_a)
+check("Concurrent leave race group is created", status, 200)
+for token in (token_b, token_c):
+    status, _ = call_function(
+        "joinStudyGroup", {"groupId": leave_race_group_id}, token
+    )
+    check("Concurrent leave race member joins group", status, 200)
+leave_race_session_id = uuid.uuid4().hex[:20]
+leave_race_session = (
+    f"{leave_race_group}/focusSessions/{leave_race_session_id}"
+)
+status, _ = call_function(
+    "createFocusSession",
+    {
+        **focus_session_draft,
+        "groupId": leave_race_group_id,
+        "sessionId": leave_race_session_id,
+    },
+    token_a,
+)
+check("Concurrent leave race focus session is created", status, 200)
+with ThreadPoolExecutor(max_workers=2) as executor:
+    leave_race_results = list(executor.map(
+        lambda operation: operation(),
+        (
+            lambda: call_function(
+                "leaveStudyGroup",
+                {"groupId": leave_race_group_id},
+                token_b,
+            )[0],
+            lambda: call_function(
+                "joinFocusSession",
+                {
+                    "groupId": leave_race_group_id,
+                    "sessionId": leave_race_session_id,
+                },
+                token_b,
+            )[0],
+        ),
+    ))
+check("Concurrent group leave succeeds", leave_race_results[0], 200)
+check("Racing session join is denied or cleaned", leave_race_results[1], (200, 403))
+status, _ = request(
+    f"{leave_race_group}/members/{uid_b}",
+    token=token_b,
+)
+check("Concurrent group leave removes membership", status, (403, 404))
+status, race_session_doc = request(leave_race_session, token=token_a)
+race_count = int(
+    race_session_doc.get("fields", {}).get("participantCount", {}).get("integerValue", 0)
+)
+status, race_participant_doc = request(
+    f"{leave_race_session}/participants/{uid_b}",
+    token=token_a,
+)
+race_participant_fields = race_participant_doc.get("fields", {})
+race_participant_active = (
+    status == 200 and "nullValue" in race_participant_fields.get("leftAt", {})
+)
+check("No former member remains active after join/leave race", race_participant_active, False)
+check("Racing group leave restores the session seat", race_count, 1)
 
 total = len(tests) + additional_checks
 print(f"\nResult: {passed}/{total} tests passed")

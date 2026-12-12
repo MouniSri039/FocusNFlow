@@ -3,6 +3,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 
 const db = getFirestore();
 const { normalizeDraft, validRequestId } = require("./study_group_contract");
+const { cleanupFocusSessionParticipations } = require("./focus_session_group_cleanup");
 
 function authenticatedUid(request) {
   if (!request.auth) {
@@ -125,6 +126,14 @@ exports.leaveStudyGroup = onCall(
           { reason: "not-a-member" }
         );
       }
+
+      await cleanupFocusSessionParticipations({
+        transaction,
+        db,
+        groupId,
+        userUid: uid,
+        serverTimestamp: () => FieldValue.serverTimestamp(),
+      });
 
       transaction.delete(memberRef);
       transaction.update(groupRef, {

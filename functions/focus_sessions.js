@@ -142,6 +142,18 @@ function requireGroupAndMember(groupSnapshot, memberSnapshot, groupId) {
   return group;
 }
 
+function bumpGroupMembershipRevision(transaction, memberRef, memberSnapshot) {
+  const member = memberSnapshot.data();
+  const revision = member.focusSessionRevision ?? 0;
+  if (!Number.isSafeInteger(revision) || revision < 0) {
+    throw new HttpsError(
+      "failed-precondition",
+      "Study Group membership data is inconsistent.",
+    );
+  }
+  transaction.update(memberRef, { focusSessionRevision: revision + 1 });
+}
+
 function sameCreateRequest(existing, draft, uid) {
   return existing.creatorUid === uid &&
     existing.groupId === draft.groupId &&
@@ -189,6 +201,7 @@ function createFocusSessionHandlers({ db, serverTimestamp = () => FieldValue.ser
       }
 
       const now = serverTimestamp();
+      bumpGroupMembershipRevision(transaction, groupMemberRef, memberSnapshot);
       transaction.create(sessionRef, {
         groupId: draft.groupId,
         sessionId: draft.sessionId,
@@ -211,6 +224,7 @@ function createFocusSessionHandlers({ db, serverTimestamp = () => FieldValue.ser
       });
       transaction.create(participantRef, {
         userUid: uid,
+        groupId: draft.groupId,
         joinedAt: now,
         leftAt: null,
         presence: "online",
@@ -249,7 +263,7 @@ function createFocusSessionHandlers({ db, serverTimestamp = () => FieldValue.ser
       }
       if (
         !Number.isSafeInteger(session.participantCount) ||
-        session.participantCount < 1 ||
+        session.participantCount < 0 ||
         !Number.isSafeInteger(session.participantLimit) ||
         session.participantLimit < 1 ||
         session.participantCount > session.participantLimit
@@ -275,6 +289,7 @@ function createFocusSessionHandlers({ db, serverTimestamp = () => FieldValue.ser
       const now = serverTimestamp();
       const participantData = {
         userUid: uid,
+        groupId,
         joinedAt: now,
         leftAt: null,
         presence: "online",
@@ -285,6 +300,7 @@ function createFocusSessionHandlers({ db, serverTimestamp = () => FieldValue.ser
       } else {
         transaction.create(participantRef, participantData);
       }
+      bumpGroupMembershipRevision(transaction, groupMemberRef, memberSnapshot);
       transaction.update(sessionRef, {
         participantCount: session.participantCount + 1,
       });
@@ -320,12 +336,13 @@ function createFocusSessionHandlers({ db, serverTimestamp = () => FieldValue.ser
         session.groupId !== groupId ||
         session.sessionId !== sessionId ||
         !Number.isSafeInteger(session.participantCount) ||
-        session.participantCount < 2
+        session.participantCount < 1
       ) {
         throw new HttpsError("failed-precondition", "Focus session membership count is invalid.");
       }
 
       const now = serverTimestamp();
+      bumpGroupMembershipRevision(transaction, groupMemberRef, memberSnapshot);
       transaction.update(participantRef, {
         leftAt: now,
         presence: "offline",

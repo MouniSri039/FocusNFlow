@@ -267,6 +267,26 @@ test("leave rejects missing session membership and missing sessions", async () =
   );
 });
 
+test("the last participant can leave and a current group member can take the seat", async () => {
+  const { db, createFocusSession, leaveFocusSession, joinFocusSession } = makeHarness();
+  await createFocusSession(callable("creator", createData()));
+  await leaveFocusSession(
+    callable("creator", { groupId: GROUP_ID, sessionId: SESSION_ID }),
+  );
+  assert.equal(
+    db.read(`studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`).participantCount,
+    0,
+  );
+
+  await joinFocusSession(
+    callable("member-1", { groupId: GROUP_ID, sessionId: SESSION_ID }),
+  );
+  assert.equal(
+    db.read(`studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`).participantCount,
+    1,
+  );
+});
+
 class FakeFirestore {
   constructor() {
     this.documents = new Map();
