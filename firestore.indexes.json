@@ -8,6 +8,15 @@
         { "fieldPath": "userUid", "order": "ASCENDING" },
         { "fieldPath": "leftAt", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "participants",
+      "queryScope": "COLLECTION_GROUP",
+      "fields": [
+        { "fieldPath": "leftAt", "order": "ASCENDING" },
+        { "fieldPath": "presence", "order": "ASCENDING" },
+        { "fieldPath": "lastSeenAt", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

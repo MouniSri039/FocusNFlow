@@ -17,6 +17,8 @@ exports.pauseFocusSession = focusSessionFunctions.pauseFocusSession;
 exports.resumeFocusSession = focusSessionFunctions.resumeFocusSession;
 exports.endFocusSession = focusSessionFunctions.endFocusSession;
 exports.synchronizeFocusSession = focusSessionFunctions.synchronizeFocusSession;
+exports.heartbeatFocusSession = focusSessionFunctions.heartbeatFocusSession;
+exports.expireStaleFocusParticipants = focusSessionFunctions.expireStaleFocusParticipants;
 
 async function calculateSummary(uid, transaction = null) {
   const tasks = db.collection("users").doc(uid).collection("tasks");

@@ -25,7 +25,7 @@ function makeHarness({ maxMembers = 4, initialTime = Date.parse("2026-12-12T12:3
   let nowMillis = initialTime;
   const handlers = createFocusSessionHandlers({
     db,
-    serverTimestamp: () => new Date("2026-12-12T12:30:00.000Z"),
+    serverTimestamp: () => Timestamp.fromMillis(initialTime),
     clock: () => Timestamp.fromMillis(nowMillis),
   });
   return { db, ...handlers, setNow: (millis) => { nowMillis = millis; } };
@@ -226,7 +226,7 @@ test("leave marks historical participant offline and decrements count once", asy
   );
   assert.equal(result.participantCount, 1);
   assert.equal(participant.presence, "offline");
-  assert.ok(participant.leftAt instanceof Date);
+  assert.ok(participant.leftAt instanceof Timestamp);
   await assert.rejects(
     leaveFocusSession(
       callable("member-1", { groupId: GROUP_ID, sessionId: SESSION_ID }),
@@ -440,6 +440,95 @@ test("concurrent controls using the same version apply at most one operation", a
   );
 });
 
+test("heartbeat refreshes stale presence but throttles duplicates without changing timer state", async () => {
+  const initial = Date.parse("2026-12-12T12:30:00.000Z");
+  const { db, setNow, createFocusSession, heartbeatFocusSession } = makeHarness({ initialTime: initial });
+  await createFocusSession(callable("creator", createData()));
+  const request = callable("creator", { groupId: GROUP_ID, sessionId: SESSION_ID });
+  const first = await heartbeatFocusSession(request);
+  const duplicate = await heartbeatFocusSession(request);
+  let session = db.read(`studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`);
+  let participant = db.read(
+    `studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}/participants/creator`,
+  );
+  assert.equal(first.lastSeenAtMillis, initial);
+  assert.equal(duplicate.lastSeenAtMillis, initial);
+  assert.equal(session.version, 0);
+  assert.equal(session.participantCount, 1);
+  assert.equal(participant.presence, "online");
+
+  setNow(initial + 30_000);
+  await heartbeatFocusSession(request);
+  session = db.read(`studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`);
+  participant = db.read(
+    `studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}/participants/creator`,
+  );
+  assert.equal(participant.lastSeenAt.toMillis(), initial + 30_000);
+  assert.equal(session.version, 0);
+  assert.equal(session.participantCount, 1);
+});
+
+test("heartbeat rejects missing, nonmember, and explicitly departed participants", async () => {
+  const { db, createFocusSession, joinFocusSession, leaveFocusSession, heartbeatFocusSession } =
+    makeHarness();
+  const key = { groupId: GROUP_ID, sessionId: SESSION_ID };
+  await createFocusSession(callable("creator", createData()));
+  await assert.rejects(heartbeatFocusSession(callable("member-1", key)), codeIs("failed-precondition"));
+  await assert.rejects(heartbeatFocusSession(callable("outsider", key)), codeIs("permission-denied"));
+  await joinFocusSession(callable("member-1", key));
+  await leaveFocusSession(callable("member-1", key));
+  await assert.rejects(heartbeatFocusSession(callable("member-1", key)), codeIs("failed-precondition"));
+});
+
+test("expiry marks stale presence offline while retaining membership, count, and timer version", async () => {
+  const initial = Date.parse("2026-12-12T12:30:00.000Z");
+  const { db, setNow, createFocusSession, expireStaleFocusParticipants } =
+    makeHarness({ initialTime: initial });
+  await createFocusSession(callable("creator", createData()));
+  setNow(initial + 89_999);
+  assert.equal((await expireStaleFocusParticipants()).expiredCount, 0);
+  setNow(initial + 90_000);
+  assert.equal((await expireStaleFocusParticipants()).expiredCount, 1);
+  assert.equal((await expireStaleFocusParticipants()).expiredCount, 0);
+  const session = db.read(`studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`);
+  const participant = db.read(
+    `studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}/participants/creator`,
+  );
+  assert.equal(participant.presence, "offline");
+  assert.equal(participant.leftAt, null);
+  assert.equal(participant.lastSeenAt.toMillis(), initial);
+  assert.equal(session.participantCount, 1);
+  assert.equal(session.version, 0);
+});
+
+test("heartbeat reconnect restores expired presence without changing participant count", async () => {
+  const initial = Date.parse("2026-12-12T12:30:00.000Z");
+  const { db, setNow, createFocusSession, heartbeatFocusSession, expireStaleFocusParticipants } =
+    makeHarness({ initialTime: initial });
+  await createFocusSession(callable("creator", createData()));
+  setNow(initial + 90_000);
+  await expireStaleFocusParticipants();
+  setNow(initial + 100_000);
+  await heartbeatFocusSession(callable("creator", { groupId: GROUP_ID, sessionId: SESSION_ID }));
+  const participant = db.read(
+    `studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}/participants/creator`,
+  );
+  const session = db.read(`studyGroups/${GROUP_ID}/focusSessions/${SESSION_ID}`);
+  assert.equal(participant.presence, "online");
+  assert.equal(participant.lastSeenAt.toMillis(), initial + 100_000);
+  assert.equal(participant.leftAt, null);
+  assert.equal(session.participantCount, 1);
+});
+
+test("group departure prevents later presence heartbeats", async () => {
+  const { db, createFocusSession, joinFocusSession, heartbeatFocusSession } = makeHarness();
+  const key = { groupId: GROUP_ID, sessionId: SESSION_ID };
+  await createFocusSession(callable("creator", createData()));
+  await joinFocusSession(callable("member-1", key));
+  db.documents.delete(`studyGroups/${GROUP_ID}/members/member-1`);
+  await assert.rejects(heartbeatFocusSession(callable("member-1", key)), codeIs("permission-denied"));
+});
+
 class FakeFirestore {
   constructor() {
     this.documents = new Map();
@@ -448,6 +537,10 @@ class FakeFirestore {
 
   collection(name) {
     return new FakeCollection(this, name);
+  }
+
+  collectionGroup(name) {
+    return new FakeQuery(this, name);
   }
 
   seed(path, data) {
@@ -533,6 +626,80 @@ class FakeSnapshot {
 
   data() {
     return this.value == null ? undefined : cloneData(this.value);
+  }
+}
+
+class FakeQuery {
+  constructor(db, collectionName, { filters = [], cursor = null, pageSize = Infinity } = {}) {
+    this.db = db;
+    this.collectionName = collectionName;
+    this.filters = filters;
+    this.cursor = cursor;
+    this.pageSize = pageSize;
+  }
+
+  where(field, operator, value) {
+    return new FakeQuery(this.db, this.collectionName, {
+      filters: [...this.filters, { field, operator, value }],
+      cursor: this.cursor,
+      pageSize: this.pageSize,
+    });
+  }
+
+  orderBy(field) {
+    return new FakeQuery(this.db, this.collectionName, {
+      filters: [...this.filters, { orderBy: field }],
+      cursor: this.cursor,
+      pageSize: this.pageSize,
+    });
+  }
+
+  limit(pageSize) {
+    return new FakeQuery(this.db, this.collectionName, {
+      filters: this.filters,
+      cursor: this.cursor,
+      pageSize,
+    });
+  }
+
+  startAfter(snapshot) {
+    return new FakeQuery(this.db, this.collectionName, {
+      filters: this.filters,
+      cursor: snapshot.ref.path,
+      pageSize: this.pageSize,
+    });
+  }
+
+  async get() {
+    const orderBy = this.filters.find((filter) => filter.orderBy)?.orderBy;
+    let docs = [...this.db.documents.entries()]
+      .filter(([path]) => {
+        const segments = path.split("/");
+        return segments.at(-2) === this.collectionName;
+      })
+      .map(([path, data]) => ({ path, data: cloneData(data) }))
+      .filter(({ data }) => this.filters.every((filter) => {
+        if (filter.orderBy != null) return true;
+        const value = data[filter.field];
+        if (filter.operator === "==") return value === filter.value;
+        if (filter.operator === "<=") return value.toMillis() <= filter.value.toMillis();
+        throw new Error(`Unsupported fake query operator: ${filter.operator}`);
+      }));
+    if (orderBy) docs.sort((a, b) => a.data[orderBy].toMillis() - b.data[orderBy].toMillis());
+    if (this.cursor) {
+      const cursorIndex = docs.findIndex((document) => document.path === this.cursor);
+      docs = cursorIndex < 0 ? docs : docs.slice(cursorIndex + 1);
+    }
+    docs = docs.slice(0, this.pageSize);
+    return {
+      docs: docs.map(({ path, data }) => ({
+        ref: new FakeDocument(this.db, path),
+        exists: true,
+        data: () => cloneData(data),
+      })),
+      empty: docs.length === 0,
+      size: docs.length,
+    };
   }
 }
 

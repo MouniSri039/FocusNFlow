@@ -1,16 +1,23 @@
 import json
 import uuid
+import base64
+import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 import urllib.request
 import urllib.error
 
-PROJECT = "focusnflow-gsu-as-ms-2026"
-AUTH = "http://127.0.0.1:9099"
+PROJECT = os.environ.get("FIREBASE_TEST_PROJECT", "focusnflow-gsu-as-ms-2026")
+AUTH = os.environ.get("FIREBASE_AUTH_EMULATOR", "http://127.0.0.1:9099")
+FIRESTORE = os.environ.get("FIREBASE_FIRESTORE_EMULATOR", "http://127.0.0.1:8080")
 DB = (
-    f"http://127.0.0.1:8080/v1/projects/{PROJECT}"
+    f"{FIRESTORE}/v1/projects/{PROJECT}"
     "/databases/(default)/documents"
 )
-FUNCTIONS = f"http://127.0.0.1:5001/{PROJECT}/us-central1"
+FUNCTIONS = os.environ.get(
+    "FIREBASE_FUNCTIONS_EMULATOR", f"http://127.0.0.1:5001/{PROJECT}/us-central1"
+)
+PUBSUB = os.environ.get("FIREBASE_PUBSUB_EMULATOR", "http://127.0.0.1:8085")
 
 def request(url, method="GET", data=None, token=None):
     headers = {"Content-Type": "application/json"}
@@ -49,6 +56,25 @@ def call_function(name, data, token=None):
         token,
     )
 
+def publish_scheduled_function(name):
+    topic = f"{PUBSUB}/v1/projects/{PROJECT}/topics/firebase-schedule-{name}"
+    try:
+        status, _ = request(topic, "PUT", {})
+    except urllib.error.URLError:
+        return None
+    if status not in (200, 409):
+        return status
+    payload = base64.b64encode(b"{}").decode()
+    try:
+        status, _ = request(
+            topic + ":publish",
+            "POST",
+            {"messages": [{"data": payload}]},
+        )
+    except urllib.error.URLError:
+        return None
+    return status
+
 uid_a, token_a = create_user()
 uid_b, token_b = create_user()
 uid_c, token_c = create_user()
@@ -82,6 +108,7 @@ tests = [
 
 passed = 0
 additional_checks = 0
+skipped = 0
 print("FocusNFlow - Firestore Security Tests")
 print("Environment: Local Firebase Emulator Suite\n")
 
@@ -122,6 +149,11 @@ def check(name, actual, expected):
     passed += int(success)
     print(f"{'PASS' if success else 'FAIL'}: {name} "
           f"(expected {expected}, received {actual})")
+
+def skip(name, reason):
+    global skipped
+    skipped += 1
+    print(f"SKIP: {name} ({reason})")
 
 status, _ = call_function("createStudyGroup", draft)
 check("Unauthenticated user cannot create a group", status, (400, 401, 403))
@@ -274,6 +306,112 @@ status, _ = call_function("joinStudyGroup", {"groupId": group_id}, token_b)
 check("Member joins through the authenticated callable", status, 200)
 status, membership_b = request(member_b, token=token_b)
 check("Joined user can read their own membership", status, 200)
+presence_session_id = uuid.uuid4().hex[:20]
+presence_session = f"{group}/focusSessions/{presence_session_id}"
+presence_participant_b = f"{presence_session}/participants/{uid_b}"
+status, _ = call_function(
+    "createFocusSession",
+    {**focus_session_draft, "sessionId": presence_session_id},
+    token_a,
+)
+check("Presence test session is created", status, 200)
+presence_key = {"groupId": group_id, "sessionId": presence_session_id}
+status, _ = call_function("joinFocusSession", presence_key, token_b)
+check("Presence test member joins the session", status, 200)
+status, _ = call_function("heartbeatFocusSession", presence_key)
+check("Unauthenticated presence heartbeat is rejected", status, (400, 401, 403))
+status, _ = call_function("heartbeatFocusSession", presence_key, token_b)
+check("Active member heartbeat succeeds", status, 200)
+status, heartbeat_snapshot = request(presence_session, token=token_a)
+heartbeat_fields = heartbeat_snapshot.get("fields", {})
+check(
+    "Heartbeat does not change timer version or participant count",
+    (
+        int(heartbeat_fields.get("version", {}).get("integerValue", 0)),
+        int(heartbeat_fields.get("participantCount", {}).get("integerValue", 0)),
+    ),
+    (0, 2),
+)
+status, _ = call_function("leaveFocusSession", presence_key, token_b)
+check("Explicit leave succeeds for an active participant", status, 200)
+status, explicitly_left = request(presence_participant_b, token=token_a)
+left_fields = explicitly_left.get("fields", {})
+check(
+    "Explicit leave preserves history and marks the participant offline",
+    (status, "timestampValue" in left_fields.get("leftAt", {}), left_fields.get("presence", {}).get("stringValue")),
+    (200, True, "offline"),
+)
+status, presence_after_leave = request(presence_session, token=token_a)
+check(
+    "Explicit leave decrements the participant count once",
+    int(presence_after_leave.get("fields", {}).get("participantCount", {}).get("integerValue", 0)),
+    1,
+)
+status, _ = call_function("heartbeatFocusSession", presence_key, token_b)
+check("Explicitly departed participant cannot heartbeat", status, 400)
+old_presence = {
+    "fields": {"lastSeenAt": {"timestampValue": "2025-01-01T00:00:00Z"}}
+}
+status, _ = request(
+    f"{presence_session}/participants/{uid_a}?updateMask.fieldPaths=lastSeenAt",
+    "PATCH",
+    old_presence,
+    token="owner",
+)
+check("Admin seeds an expired presence timestamp", status, 200)
+status = publish_scheduled_function("expireStaleFocusParticipants")
+if status is None:
+    skip("Scheduled presence expiry", "Pub/Sub emulator is not running")
+else:
+    check("Pub/Sub emulator accepts the scheduled expiry event", status, 200)
+    expired_presence_status = 0
+    expired_presence = {}
+    for _ in range(20):
+        expired_presence_status, expired_presence = request(
+            f"{presence_session}/participants/{uid_a}", token=token_a
+        )
+        if expired_presence.get("fields", {}).get("presence", {}).get("stringValue") == "offline":
+            break
+        time.sleep(0.5)
+    expired_fields = expired_presence.get("fields", {})
+    check(
+        "Scheduled expiry marks stale participant offline without leaving",
+        (
+            expired_presence_status,
+            expired_fields.get("presence", {}).get("stringValue"),
+            "nullValue" in expired_fields.get("leftAt", {}),
+        ),
+        (200, "offline", True),
+    )
+offline_seed = {
+    "fields": {
+        "presence": {"stringValue": "offline"},
+        "lastSeenAt": {"timestampValue": "2025-01-01T00:00:00Z"},
+    }
+}
+status, _ = request(
+    f"{presence_session}/participants/{uid_a}?updateMask.fieldPaths=presence&updateMask.fieldPaths=lastSeenAt",
+    "PATCH",
+    offline_seed,
+    token="owner",
+)
+check("Admin prepares offline participant for reconnect test", status, 200)
+status, _ = call_function("heartbeatFocusSession", presence_key, token_a)
+check("Active member reconnect heartbeat succeeds after temporary offline", status, 200)
+status, reconnected_presence = request(
+    f"{presence_session}/participants/{uid_a}", token=token_a
+)
+status, reconnected_session = request(presence_session, token=token_a)
+check(
+    "Reconnect restores online presence without changing timer version or count",
+    (
+        reconnected_presence.get("fields", {}).get("presence", {}).get("stringValue"),
+        "nullValue" in reconnected_presence.get("fields", {}).get("leftAt", {}),
+        int(reconnected_session.get("fields", {}).get("version", {}).get("integerValue", 0)),
+        int(reconnected_session.get("fields", {}).get("participantCount", {}).get("integerValue", 0)),
+    ),
+    ("online", True, 0, 1),
+)
 status, _ = call_function(
     "pauseFocusSession", {**timer_key, "expectedVersion": 1}, token_b
 )
@@ -399,6 +537,8 @@ status, _ = request(private_participant, token=token_b)
 check("Membership removal revokes participant data access", status, 403)
 status, _ = call_function("joinFocusSession", {"groupId": group_id, "sessionId": focus_session_id}, token_b)
 check("Former group member cannot rejoin a focus session", status, 403)
+status, _ = call_function("heartbeatFocusSession", timer_key, token_b)
+check("Former group member cannot heartbeat an active focus participation", status, 403)
 status, _ = call_function("joinStudyGroup", {"groupId": group_id}, token_c)
 check("Another user takes the vacated group seat", status, 200)
 status, _ = call_function("joinFocusSession", {"groupId": group_id, "sessionId": focus_session_id}, token_c)
@@ -590,6 +730,7 @@ race_participant_active = (
 check("No former member remains active after join/leave race", race_participant_active, False)
 check("Racing group leave restores the session seat", race_count, 1)
 
-total = len(tests) + additional_checks
-print(f"\nResult: {passed}/{total} tests passed")
-raise SystemExit(0 if passed == total else 1)
+total = len(tests) + additional_checks + skipped
+failed = total - passed - skipped
+print(f"\nResult: {passed} passed, {failed} failed, {skipped} skipped ({total} total)")
+raise SystemExit(0 if failed == 0 else 1)

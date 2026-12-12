@@ -32,3 +32,11 @@
 - **Rejected approaches:** Client timer-state writes, per-second Firestore writes, client-supplied time/identity, and replacing the existing timestamp-based transition model.
 - **Verification:** Functions unit tests: 28/28 passed. Full Flutter suite: 421 tests passed. Firestore/Auth/Functions Emulator security suite: 106/106 passed. `flutter analyze`: no issues. Dart formatting: 145 files checked, 0 changed. Node syntax checks, Python compile check, and `git diff --check`: passed.
 - **Human review:** Pending.
+
+## Shared Focus Timer Milestone 4, Commit 5 â€” Expiring participant presence
+
+- **AI assistance:** Used for implementing authenticated heartbeat and scheduled expiry operations, emulator configuration and test coverage, and verification.
+- **Accepted decisions:** Use server-authenticated heartbeat writes throttled to at most once per 30 seconds; expire online participants after 90 seconds with a one-minute scheduled sweep; preserve participant records and counts on temporary disconnection; keep explicit leave as the only participation-ending operation.
+- **Rejected approaches:** Deleting participant history, decrementing counts for temporary offline participants, incrementing timer versions for presence updates, and client Firestore writes.
+- **Verification:** Functions unit tests: 33/33 passed. Full Flutter suite: 421 passed. Running Auth/Firestore/Functions Emulator security suite: 120 passed, 0 failed, 1 skipped because the existing emulator set does not include Pub/Sub; the scheduled expiry path is covered by unit tests and the Pub/Sub emulator is configured in `firebase.json`. Flutter analysis: no issues. Dart formatting: 145 files checked, 0 changed. Node/Python syntax checks, JSON validation, and `git diff --check`: passed.
+- **Human review:** Pending.
