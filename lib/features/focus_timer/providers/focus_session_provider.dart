@@ -110,6 +110,26 @@ class FocusSessionNotFoundException implements Exception {
   String toString() => 'Focus session "$sessionId" was not found.';
 }
 
+class FocusSessionFullException implements Exception {
+  const FocusSessionFullException(this.sessionId);
+  final String sessionId;
+  @override
+  String toString() => 'Focus session "$sessionId" has reached capacity.';
+}
+
+class FocusSessionOfflineException implements Exception {
+  const FocusSessionOfflineException();
+  @override
+  String toString() => 'Focus session service is temporarily unavailable.';
+}
+
+class FocusSessionOperationException implements Exception {
+  const FocusSessionOperationException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
 class FocusSessionCreatorOnlyException implements Exception {
   const FocusSessionCreatorOnlyException(this.sessionId);
   final String sessionId;

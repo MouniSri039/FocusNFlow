@@ -12,6 +12,13 @@ class FocusSessionDocument {
 /// Stream boundary used by the Firestore reader and deterministic provider
 /// tests. The production implementation below reads only group-scoped paths.
 abstract interface class FocusSessionDocumentSource {
+  Future<FocusSessionDocument?> getSession(String groupId, String sessionId);
+
+  Future<List<FocusSessionDocument>> getParticipants(
+    String groupId,
+    String sessionId,
+  );
+
   Stream<List<FocusSessionDocument>> watchSessions(String groupId);
 
   Stream<FocusSessionDocument?> watchSession(String groupId, String sessionId);
@@ -38,6 +45,30 @@ class FirestoreFocusSessionDocumentSource
     String groupId,
     String sessionId,
   ) => _sessions(groupId).doc(sessionId).collection('participants');
+
+  @override
+  Future<FocusSessionDocument?> getSession(
+    String groupId,
+    String sessionId,
+  ) async {
+    final document = await _sessions(groupId).doc(sessionId).get();
+    if (!document.exists) return null;
+    return FocusSessionDocument(id: document.id, data: document.data()!);
+  }
+
+  @override
+  Future<List<FocusSessionDocument>> getParticipants(
+    String groupId,
+    String sessionId,
+  ) async {
+    final snapshot = await _participants(groupId, sessionId).get();
+    return List.unmodifiable(
+      snapshot.docs.map(
+        (document) =>
+            FocusSessionDocument(id: document.id, data: document.data()),
+      ),
+    );
+  }
 
   @override
   Stream<List<FocusSessionDocument>> watchSessions(String groupId) =>

@@ -411,6 +411,54 @@ function createFocusSessionHandlers({
     });
   }
 
+  async function updateFocusSessionPresence(request) {
+    const uid = authenticatedUid(request);
+    exactObject(request.data, ["groupId", "sessionId", "online"], "Focus session presence");
+    if (typeof request.data.online !== "boolean") {
+      throw new HttpsError("invalid-argument", "online must be a boolean.");
+    }
+    const { groupId, sessionId } = normalizeSessionKeyData(
+      { groupId: request.data.groupId, sessionId: request.data.sessionId },
+      "presence update",
+    );
+    const { groupRef, groupMemberRef } = groupReferences(db, groupId, uid);
+    const sessionRef = groupRef.collection("focusSessions").doc(sessionId);
+    const participantRef = sessionRef.collection("participants").doc(uid);
+    return db.runTransaction(async (transaction) => {
+      const groupSnapshot = await transaction.get(groupRef);
+      const memberSnapshot = await transaction.get(groupMemberRef);
+      const sessionSnapshot = await transaction.get(sessionRef);
+      const participantSnapshot = await transaction.get(participantRef);
+      requireGroupAndMember(groupSnapshot, memberSnapshot, groupId);
+      if (!sessionSnapshot.exists) {
+        throw new HttpsError("not-found", "Focus session not found.");
+      }
+      const session = sessionSnapshot.data();
+      if (session.groupId !== groupId || session.sessionId !== sessionId) {
+        throw new HttpsError("data-loss", "Focus session path is inconsistent.");
+      }
+      if (!participantSnapshot.exists || participantSnapshot.data().leftAt != null) {
+        throw new HttpsError(
+          "failed-precondition",
+          "An active session participation is required to update presence.",
+          { reason: "not-a-session-participant" },
+        );
+      }
+      const participant = participantSnapshot.data();
+      const now = clock();
+      const presence = request.data.online ? "online" : "offline";
+      const shouldWrite = participant.presence !== presence ||
+        (request.data.online && participant.lastSeenAt instanceof Timestamp &&
+          now.toMillis() - participant.lastSeenAt.toMillis() >= PRESENCE_HEARTBEAT_MILLIS);
+      if (shouldWrite) {
+        const update = { presence };
+        if (request.data.online) update.lastSeenAt = now;
+        transaction.update(participantRef, update);
+      }
+      return { groupId, sessionId, presence, changed: shouldWrite };
+    });
+  }
+
   async function expireStaleFocusParticipants() {
     const cutoff = Timestamp.fromMillis(clock().toMillis() - PRESENCE_EXPIRY_MILLIS);
     let query = db.collectionGroup("participants")
@@ -560,6 +608,7 @@ function createFocusSessionHandlers({
     joinFocusSession,
     leaveFocusSession,
     heartbeatFocusSession,
+    updateFocusSessionPresence,
     expireStaleFocusParticipants,
     startFocusSession,
     pauseFocusSession,
@@ -750,6 +799,10 @@ exports.leaveFocusSession = onCall(
 exports.heartbeatFocusSession = onCall(
   { region: "us-central1", maxInstances: 10 },
   handlers.heartbeatFocusSession,
+);
+exports.updateFocusSessionPresence = onCall(
+  { region: "us-central1", maxInstances: 10 },
+  handlers.updateFocusSessionPresence,
 );
 exports.expireStaleFocusParticipants = onSchedule(
   {

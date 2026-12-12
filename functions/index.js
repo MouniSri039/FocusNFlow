@@ -18,6 +18,7 @@ exports.resumeFocusSession = focusSessionFunctions.resumeFocusSession;
 exports.endFocusSession = focusSessionFunctions.endFocusSession;
 exports.synchronizeFocusSession = focusSessionFunctions.synchronizeFocusSession;
 exports.heartbeatFocusSession = focusSessionFunctions.heartbeatFocusSession;
+exports.updateFocusSessionPresence = focusSessionFunctions.updateFocusSessionPresence;
 exports.expireStaleFocusParticipants = focusSessionFunctions.expireStaleFocusParticipants;
 
 async function calculateSummary(uid, transaction = null) {
