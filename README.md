@@ -157,6 +157,14 @@ Firebase Authentication manages user identity. Cloud Firestore stores applicatio
 
 For features such as the Shared Focus Timer, the backend maintains the authoritative session state so that participants can see consistent updates across devices.
 
+## Download FocusNFlow
+
+- [Standard Android APK](https://github.com/MouniSri039/FocusNFlow/releases/download/v1.0.0/FocusNFlow-v1.0.0.apk)
+- [Firebase Emulator Demo APK](https://github.com/MouniSri039/FocusNFlow/releases/download/v1.0.0/FocusNFlow-Emulator-Demo.apk)
+- [Release Notes](https://github.com/MouniSri039/FocusNFlow/releases/tag/v1.0.0)
+
+The emulator demo requires the local Firebase Emulator Suite for Cloud Functions and Storage workflows.
+
 ## Getting Started
 
 ### Prerequisites
