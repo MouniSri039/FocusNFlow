@@ -33,6 +33,105 @@ The timer supports configurable focus and break durations, pause and resume cont
 ### 7. Study Planning
 FocusNFlow also brings academic planning into the same application, helping students organize their tasks and study activities.
 
+
+## Personalized Study Planning
+
+FocusNFlow provides a personalized academic planning workspace where students can:
+
+- Maintain private academic profiles and course preferences.
+- Configure study availability, focus durations, and recovery breaks.
+- Create, edit, complete, and delete academic tasks.
+- Specify deadlines, estimated durations, difficulty, and prerequisites.
+- Manage fixed commitments.
+- Generate and save personalized study schedules.
+- Compare personalized schedules against a deadline-first baseline.
+
+## Graduate Feature: Conflict-Aware Recovery Engine
+
+The scheduling engine uses a bounded heuristic to construct personalized study schedules while respecting hard constraints.
+
+The engine considers:
+
+- Student availability and fixed commitments.
+- Task deadlines and prerequisite ordering.
+- Estimated task duration and difficulty.
+- Study block lengths and recovery preferences.
+- Daily workload distribution and deadline risk.
+
+When a complete schedule cannot be generated, the engine identifies unscheduled tasks, explains conflicts, and presents advisory recovery alternatives.
+
+Recovery recommendations do not automatically change deadlines or student preferences. Difficulty and recovery settings represent non-medical study preferences.
+
+The heuristic does not guarantee a globally optimal schedule.
+
+## Scheduling Evaluation
+
+The personalized scheduler is evaluated against a deadline-first baseline using reproducible scenarios covering:
+
+- Feasible academic workloads.
+- Competing deadlines and insufficient study time.
+- Prerequisite ordering.
+- Missing availability and duration information.
+- Conflicting fixed commitments.
+- Sudden reductions in availability.
+- Workload distribution and recovery preferences.
+
+Evaluation metrics include schedule feasibility, deadline risk, unscheduled tasks, workload imbalance, and execution time.
+
+Detailed results:
+
+- [Optimizer evaluation](evidence/evaluation/optimizer_test_results.txt)
+- [Final planner evaluation](evidence/evaluation/final_planner_evaluation.txt)
+
+## Firebase Services
+
+| Service | Implementation |
+|---|---|
+| Authentication | Email/password and Google Sign-In |
+| Cloud Firestore | Private profiles, tasks, commitments, saved plans, groups and focus session state |
+| Cloud Storage | Private study material upload, retrieval, deletion and progress tracking |
+| Cloud Functions | Study summaries, automatic statistics updates and collaborative session operations |
+| Cloud Messaging | Topic subscriptions and planner notification routing |
+| Analytics | Screen tracking and custom study plan generation events |
+| Crashlytics | Android crash reporting |
+| Remote Config | Remotely configurable application announcements |
+
+## Security and Reliability
+
+- Authentication-based ownership checks protect private student records.
+- Storage rules restrict file access, supported content types and file sizes.
+- Server-side functions validate collaborative operations.
+- Shared focus sessions use authoritative backend state and versioned transitions.
+- Automated GitHub Actions checks validate Flutter analysis and regression tests.
+- Firebase security scripts exercise authorized and unauthorized access scenarios.
+
+## Verification and Testing
+
+The Shared Focus Timer integration reported:
+
+- 426 passing Flutter tests.
+- 35 passing Firebase Functions tests.
+- No Flutter static analysis issues.
+
+Earlier Firebase integration testing included 13 Firestore and 11 Storage security scenarios.
+
+Final manual integration testing confirmed application installation, study group creation, focus session creation, timer startup, participant presence and session termination.
+
+Evidence is available in the [evidence directory](evidence/).
+
+## APK and Demonstration Modes
+
+Two Android APK variants are prepared for the final project.
+
+- **FocusNFlow-v1.0.0.apk:** Standard release build configured for live Firebase services.
+- **FocusNFlow-Emulator-Demo.apk:** Debug demonstration build configured for the local Firebase Emulator Suite.
+
+The emulator demonstration build requires a running Firebase Emulator Suite and an Android emulator capable of reaching the host computer.
+
+Cloud Storage and Cloud Functions are demonstrated locally because the project uses Firebase's free Spark plan. Backend-dependent features requiring undeployed functions are not fully available in the standard release build.
+
+The campus room catalog contains sample data rather than verified real-time university occupancy information.
+
 ## Technology Stack
 
 | Area | Technologies |
@@ -42,6 +141,9 @@ FocusNFlow also brings academic planning into the same application, helping stud
 | Database | Cloud Firestore |
 | Backend operations | Firebase Cloud Functions |
 | Notifications | Firebase Cloud Messaging |
+| File storage | Cloud Storage for Firebase |
+| Monitoring | Firebase Analytics, Crashlytics |
+| Configuration | Firebase Remote Config |
 | Development tools | Android Studio, VS Code, Git, GitHub |
 | Testing | Flutter Test, Firebase Emulator Suite |
 
@@ -102,7 +204,10 @@ The project includes a Firebase Emulator configuration for local development.
 Start the configured services:
 
 ```powershell
-firebase emulators:start --only auth,firestore,functions,pubsub,storage
+cd functions
+npm ci
+cd ..
+firebase emulators:start --project focusnflow-gsu-as-ms-2026 --only auth,firestore,functions,pubsub,storage
 ```
 
 To run the application using the local emulators:
@@ -169,7 +274,19 @@ FocusNFlow/
 
 **Mouni Sri Nallapaneni**
 
+- Campus room discovery and study groups.
+- Group membership, messaging and study sessions.
+- Shared focus timer, backend synchronization and participant presence.
+- Collaborative feature testing and documentation.
+
 **Akshitha Sainath Sanagarapu**
+
+- Application foundation and Firebase authentication.
+- Private academic profiles and task management.
+- Personalized scheduling and graduate recovery engine.
+- Baseline evaluation and scheduling regression tests.
+- Firebase Storage, Functions, Messaging, Analytics, Crashlytics and Remote Config integrations.
+- Firebase security testing, CI automation and final integration testing.
 
 We worked together on FocusNFlow, contributing to the application's features, backend integration, testing, and documentation.
 
