@@ -30,6 +30,27 @@ Sample mode is nonpersistent. Production mode requires Firebase initialization,
 the deployed or emulated callable Functions, and canonical Study Group
 membership documents.
 
+## Calendar export (.ics)
+
+The study planner can export a generated plan as a standard `.ics` calendar
+file for Google Calendar, Apple Calendar or Outlook, so study blocks sit next
+to classes and work in the calendar a student already uses.
+
+To export: open **Study planner > Generate study plan**, tap **Generate
+personalized plan**, then tap **Export to Calendar** in the card under the plan
+summary. On Android a save dialog lets you choose where the file goes; on web
+the browser downloads `focusnflow-study-plan-YYYYMMDD.ics`. Then import that
+file in your calendar app (for example Google Calendar > Settings > Import &
+export). Only scheduled study blocks are exported; unscheduled tasks, deadlines
+and fixed commitments are not. Times are written in UTC and shown in your local
+time zone by the calendar. The file contains task titles, times, course and
+difficulty, and no account or profile details. Nothing is uploaded.
+
+The export adds no dependency, backend call, or security-rule change. See
+[Calendar export notes](docs/calendar_export.md) for the file format, the
+repeatable demo and test procedure, and known limitations. Importing into the
+calendar apps and saving on a physical device have not yet been verified.
+
 ## Local Firebase Emulator setup
 
 The checked-in `firebase.json` configures Auth on `9099`, Firestore on `8080`,

@@ -5,9 +5,12 @@ import '../logic/deadline_risk.dart';
 
 import 'package:flutter/material.dart';
 
+import '../../calendar_export/logic/study_plan_calendar_events.dart';
+import '../../calendar_export/widgets/calendar_export_card.dart';
 import '../../profile/services/profile_service.dart';
 import '../logic/schedule_optimizer.dart';
 import '../models/schedule_result.dart';
+import '../models/study_task.dart';
 import '../services/commitment_service.dart';
 import '../services/planner_service.dart';
 import '../services/schedule_service.dart';
@@ -28,6 +31,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   DateTime? _generatedAt;
 
   Map<String, String> _titles = {};
+  Map<String, StudyTask> _tasksById = {};
 
   bool _loading = false;
   bool _saving = false;
@@ -82,6 +86,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         _baseline = baseline;
         _generatedAt = now;
         _titles = {for (final task in tasks) task.id: task.title};
+        _tasksById = {for (final task in tasks) task.id: task};
       });
     } catch (_) {
       if (!mounted) return;
@@ -307,6 +312,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   '${result.totalMinutes} study minutes • '
                   '${result.blocks.length} study blocks',
                 ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            CalendarExportCard(
+              events: studyBlocksToCalendarEvents(
+                result.blocks,
+                tasksById: _tasksById,
               ),
             ),
             _heading('Daily workload'),
