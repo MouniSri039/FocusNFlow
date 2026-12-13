@@ -33,6 +33,8 @@ The timer supports configurable focus and break durations, pause and resume cont
 ### 7. Study Planning
 FocusNFlow also brings academic planning into the same application, helping students organize their tasks and study activities.
 
+Generated study plans can also be exported as an `.ics` calendar file for Google Calendar, Apple Calendar or Outlook (see [Calendar Export](#calendar-export-ics)).
+
 
 ## Personalized Study Planning
 
@@ -45,6 +47,19 @@ FocusNFlow provides a personalized academic planning workspace where students ca
 - Manage fixed commitments.
 - Generate and save personalized study schedules.
 - Compare personalized schedules against a deadline-first baseline.
+- Export a generated study plan as an `.ics` calendar file.
+
+## Calendar Export (.ics)
+
+Generated study plans can be exported as a standard `.ics` calendar file and imported into Google Calendar, Apple Calendar or Outlook, so study blocks appear alongside classes and work in the calendar a student already uses. This is an extra-credit feature.
+
+**How to export:** open **Study planner > Generate study plan**, tap **Generate personalized plan**, then tap **Export to Calendar** in the card under the plan summary. On Android a save dialog lets you choose where the file is stored; on web the browser downloads `focusnflow-study-plan-YYYYMMDD.ics`. Then import the file in your calendar app (for example Google Calendar > Settings > Import & export).
+
+**What is exported:** only the scheduled study blocks of the plan shown on screen. Unscheduled tasks, deadlines, fixed commitments and group study sessions are not exported. Times are written in UTC and displayed in the viewer's local time zone. The file contains task titles, times, course and difficulty. It contains no account or profile details, and nothing is uploaded.
+
+**Limitations:** saving on a physical Android device and importing into Google Calendar, Apple Calendar and Outlook have not been verified; the automated tests check the generated file contents. Regenerating a plan can change event identifiers, so a previously imported copy may need to be deleted by hand. Group study sessions are not exported because the app currently provides them only as in-memory sample data.
+
+The export adds no dependency, backend call or security-rule change. See [Calendar export notes](docs/calendar_export.md) for the file format, the repeatable demo and test procedure, and further limitations.
 
 ## Graduate Feature: Conflict-Aware Recovery Engine
 
@@ -112,6 +127,8 @@ The Shared Focus Timer integration reported:
 - 426 passing Flutter tests.
 - 35 passing Firebase Functions tests.
 - No Flutter static analysis issues.
+
+After the calendar export was added, the full Flutter suite reported 498 passing tests (the 426 above plus 72 calendar export tests), `flutter analyze` reported no issues, and `flutter build web --debug` completed successfully.
 
 Earlier Firebase integration testing included 13 Firestore and 11 Storage security scenarios.
 
