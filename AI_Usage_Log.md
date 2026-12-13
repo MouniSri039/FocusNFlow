@@ -2,35 +2,24 @@
 
 ## FocusNFlow
 
-During the development of FocusNFlow, we occasionally used ChatGPT as a support tool when we encountered technical difficulties.
+During the development of FocusNFlow, we used ChatGPT as a supporting resource for technical guidance, implementation assistance, and troubleshooting.
 
-Our main purpose was to clarify doubts, understand error messages, troubleshoot implementation issues, and get help identifying possible solutions when something did not work as expected.
+### Areas of Assistance
 
-We used it as a learning and debugging aid while working on the project.
+- Clarifying Flutter, Dart, and Firebase concepts.
+- Exploring implementation approaches and refining code.
+- Resolving build errors and testing issues.
+- Improving technical documentation.
 
-### How We Used It
+### Verification and Ownership
 
-- Clarifying doubts about Flutter, Dart, and Firebase concepts.
-- Understanding build errors, test failures, and unexpected application behavior.
-- Troubleshooting Firestore rules and Firebase integration issues.
-- Understanding implementation approaches and possible solutions.
-- Getting help interpreting test results and resolving development errors.
+We reviewed and tested AI-assisted suggestions before integrating them into the project. We take responsibility for the final implementation, design decisions, and submitted work.
 
-### Our Approach
-
-We reviewed the suggestions, tested changes in our development environment, and checked that the application behaved as expected.
-
-We were responsible for the project decisions, implementation, testing, and verification of our work. AI assistance was used as an additional resource when we needed help understanding or resolving technical problems.
-
-### Verification
-
-We used Flutter tests, Firebase Functions tests, static analysis, and GitHub Actions to verify the application during development.
-
-The final Shared Focus Timer integration was verified with:
+### Validation
 
 - 426 Flutter tests passed.
 - 35 Firebase Functions tests passed.
 - Flutter static analysis completed without issues.
-- GitHub Actions checks passed for the merged pull request.
+- GitHub Actions checks passed during integration.
 
-**Our intention was to use AI as a support tool for learning and troubleshooting, while taking responsibility for understanding and validating the work we submitted.**
+The personalized scheduling engine operates using a deterministic heuristic and does not require an external generative AI service at runtime.
