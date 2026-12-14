@@ -2,6 +2,10 @@
 
 ### Plan Smarter. Study Better. Stay Connected.
 
+By:
+Mouni Sri Nallapaneni (003013851)
+Akshitha Sainath Sanagarapu (003027780)
+
 FocusNFlow is a student-focused study planning and campus collaboration application developed using Flutter and Firebase.
 
 As students, we know how difficult it can be to manage assignments, deadlines, study schedules, and group activities at the same time. We wanted to build something that brings these activities together in one place and makes organizing academic work easier.
