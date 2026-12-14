@@ -12,6 +12,19 @@ As students, we know how difficult it can be to manage assignments, deadlines, s
 
 Our goal was to create an application that helps students plan their work, collaborate with classmates, discover campus study spaces, and stay focused during study sessions.
 
+
+## Final Project Deliverables
+
+- [Final Demo Video](https://youtu.be/Nxxbssllmgc)
+- [Final Project Presentation](https://github.com/MouniSri039/FocusNFlow/releases/download/v1.0.1/FocusNFlow_Akshitha_MouniSri.pptx)
+- [Android Release APK](https://github.com/MouniSri039/FocusNFlow/releases/download/v1.0.1/FocusNFlow-v1.0.1.apk)
+- [Emulator Demo APK](https://github.com/MouniSri039/FocusNFlow/releases/download/v1.0.1/FocusNFlow-Emulator-Demo.apk)
+- [Final GitHub Release](https://github.com/MouniSri039/FocusNFlow/releases/tag/v1.0.1)
+
+The standard Android APK connects to Firebase cloud services.
+The emulator demo APK supports local Cloud Functions and Storage
+workflows using the Firebase Emulator Suite.
+
 ## What Can You Do With FocusNFlow?
 
 ### 1. User Authentication
@@ -144,7 +157,7 @@ Evidence is available in the [evidence directory](evidence/).
 
 Two Android APK variants are prepared for the final project.
 
-- **FocusNFlow-v1.0.0.apk:** Standard release build configured for live Firebase services.
+- **FocusNFlow-v1.0.1.apk:** Standard release build configured for live Firebase services.
 - **FocusNFlow-Emulator-Demo.apk:** Debug demonstration build configured for the local Firebase Emulator Suite.
 
 The emulator demonstration build requires a running Firebase Emulator Suite and an Android emulator capable of reaching the host computer.
@@ -180,9 +193,9 @@ For features such as the Shared Focus Timer, the backend maintains the authorita
 
 ## Download FocusNFlow
 
-- [Standard Android APK](https://github.com/MouniSri039/FocusNFlow/releases/download/v1.0.0/FocusNFlow-v1.0.0.apk)
-- [Firebase Emulator Demo APK](https://github.com/MouniSri039/FocusNFlow/releases/download/v1.0.0/FocusNFlow-Emulator-Demo.apk)
-- [Release Notes](https://github.com/MouniSri039/FocusNFlow/releases/tag/v1.0.0)
+- [Standard Android APK](https://github.com/MouniSri039/FocusNFlow/releases/download/v1.0.1/FocusNFlow-v1.0.1.apk)
+- [Firebase Emulator Demo APK](https://github.com/MouniSri039/FocusNFlow/releases/download/v1.0.1/FocusNFlow-Emulator-Demo.apk)
+- [Release Notes](https://github.com/MouniSri039/FocusNFlow/releases/tag/v1.0.1)
 
 The emulator demo requires the local Firebase Emulator Suite for Cloud Functions and Storage workflows.
 
